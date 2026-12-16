@@ -1,0 +1,196 @@
+import { Injectable, inject } from '@angular/core';
+import { Lang } from './models';
+import { Photos } from './photos';
+
+export interface CardItem {
+  name: string;
+  photoSrc?: string;
+}
+
+export interface CardInput {
+  shopName: string;
+  area: string;
+  headline: string;
+  dateText: string;
+  items: CardItem[];
+  color: string;
+  lang: Lang;
+  footer: string;
+}
+
+const W = 1080;
+const PAD = 48;
+const GAP = 28;
+const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0'];
+const INK = '#1F1A17';
+
+/** Draws the shareable image. One function, used by every screen that shows or posts a card. */
+@Injectable({ providedIn: 'root' })
+export class CardRenderer {
+  private readonly photos = inject(Photos);
+
+  private family(lang: Lang): string {
+    return lang === 'ur' ? '"Noto Nastaliq Urdu", Inter, serif' : 'Inter, system-ui, sans-serif';
+  }
+
+  private async ready(lang: Lang, sample: string): Promise<void> {
+    const fam = this.family(lang);
+    try {
+      await Promise.all([document.fonts.load(`700 40px ${fam}`, sample), document.fonts.load(`500 40px ${fam}`, sample)]);
+    } catch {
+      /* draw with the fallback font */
+    }
+  }
+
+  /** Square 1080 x 1080 card for the channel. */
+  async square(input: CardInput): Promise<HTMLCanvasElement> {
+    await this.ready(input.lang, input.shopName + input.headline + input.items.map((i) => i.name).join(''));
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = W;
+    const ctx = canvas.getContext('2d')!;
+    const rtl = input.lang === 'ur';
+    const fam = this.family(input.lang);
+    ctx.direction = rtl ? 'rtl' : 'ltr';
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'middle';
+    const startX = rtl ? W - PAD : PAD;
+    const endX = rtl ? PAD : W - PAD;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, W);
+
+    // Header band
+    const bandH = rtl ? 270 : 230;
+    ctx.fillStyle = input.color;
+    ctx.fillRect(0, 0, W, bandH);
+    ctx.fillStyle = '#FFFFFF';
+    this.fit(ctx, input.shopName, W - 2 * PAD, 76, 40, 700, fam);
+    ctx.fillText(input.shopName, startX, bandH * (rtl ? 0.34 : 0.38));
+    this.fit(ctx, `${input.headline} · ${input.dateText}`, W - 2 * PAD, 40, 26, 500, fam);
+    ctx.fillText(`${input.headline} · ${input.dateText}`, startX, bandH * (rtl ? 0.74 : 0.74));
+
+    // Footer
+    const footerH = 86;
+    const footerY = W - footerH;
+    ctx.fillStyle = '#EDE8E2';
+    ctx.fillRect(PAD, footerY, W - 2 * PAD, 2);
+    ctx.fillStyle = '#5F5650';
+    ctx.font = `500 28px ${fam}`;
+    if (input.area) ctx.fillText(this.clip(ctx, input.area, 520), startX, footerY + footerH / 2);
+    ctx.textAlign = 'end';
+    ctx.fillStyle = INK;
+    ctx.font = `700 28px ${fam}`;
+    ctx.fillText(input.footer, endX, footerY + footerH / 2);
+    ctx.textAlign = 'start';
+
+    // Body
+    const top = bandH + 36;
+    const bodyH = footerY - top - 24;
+    if (input.items.length <= 6) await this.grid(ctx, input, top, bodyH, fam, rtl);
+    else this.list(ctx, input, top, bodyH, fam, rtl);
+    return canvas;
+  }
+
+  /** 1080 x 1920 version for WhatsApp Status: the square card centred on the shop colour. */
+  async status(input: CardInput): Promise<HTMLCanvasElement> {
+    const square = await this.square(input);
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = input.color;
+    ctx.fillRect(0, 0, W, 1920);
+    ctx.drawImage(square, 0, (1920 - W) / 2);
+    return canvas;
+  }
+
+  private async grid(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): Promise<void> {
+    const n = input.items.length;
+    if (!n) return;
+    const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
+    const rows = Math.ceil(n / cols);
+    const labelH = rtl ? 92 : 66;
+    const cellW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
+    const cellH = (bodyH - (rows - 1) * GAP) / rows;
+    const photoH = cellH - labelH;
+    for (let i = 0; i < n; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const visualCol = rtl ? cols - 1 - col : col;
+      const x = PAD + visualCol * (cellW + GAP);
+      const y = top + row * (cellH + GAP);
+      const item = input.items[i];
+      ctx.save();
+      this.roundRect(ctx, x, y, cellW, photoH, 22);
+      ctx.clip();
+      ctx.fillStyle = TINTS[i % TINTS.length];
+      ctx.fillRect(x, y, cellW, photoH);
+      if (item.photoSrc) {
+        try {
+          const img = await this.photos.loadImage(item.photoSrc);
+          this.cover(ctx, img, x, y, cellW, photoH);
+        } catch {
+          /* keep the tint */
+        }
+      }
+      ctx.restore();
+      ctx.fillStyle = INK;
+      this.fit(ctx, item.name, cellW, cols === 3 ? 34 : 40, 22, 700, fam);
+      ctx.fillText(item.name, rtl ? x + cellW : x, y + photoH + labelH / 2 + (rtl ? 0 : 4));
+    }
+  }
+
+  private list(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): void {
+    const perCol = Math.ceil(Math.min(input.items.length, 20) / 2);
+    const rowH = Math.min(bodyH / perCol, rtl ? 96 : 76);
+    const colW = (W - 2 * PAD - GAP) / 2;
+    ctx.fillStyle = INK;
+    input.items.slice(0, 20).forEach((item, i) => {
+      const col = Math.floor(i / perCol);
+      const visualCol = rtl ? 1 - col : col;
+      const x = PAD + visualCol * (colW + GAP);
+      const y = top + (i % perCol) * rowH + rowH / 2;
+      this.fit(ctx, item.name, colW - 40, 38, 24, 700, fam);
+      ctx.fillStyle = input.color;
+      ctx.beginPath();
+      ctx.arc(rtl ? x + colW - 10 : x + 10, y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = INK;
+      ctx.fillText(item.name, rtl ? x + colW - 36 : x + 36, y);
+    });
+  }
+
+  /** Sets the largest font from max down to min at which the text fits the width. */
+  private fit(ctx: CanvasRenderingContext2D, text: string, maxW: number, max: number, min: number, weight: number, fam: string): void {
+    let size = max;
+    ctx.font = `${weight} ${size}px ${fam}`;
+    while (size > min && ctx.measureText(text).width > maxW) {
+      size -= 2;
+      ctx.font = `${weight} ${size}px ${fam}`;
+    }
+  }
+
+  private clip(ctx: CanvasRenderingContext2D, text: string, maxW: number): string {
+    let t = text;
+    while (t.length > 3 && ctx.measureText(t).width > maxW) t = t.slice(0, -2);
+    return t === text ? text : t.trimEnd() + '…';
+  }
+
+  private cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number): void {
+    const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const sw = w / scale;
+    const sh = h / scale;
+    ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+  }
+
+  private roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+}
