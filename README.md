@@ -9,7 +9,8 @@ Agents use this app to capture rental homes room by room and upload them for 3D 
 - **Live AR scan** (recommended): records the room with ARCore and writes, per room:
   - `capture.mp4`: ARCore Recording API dataset (camera video track plus ARCore sensor tracks)
   - `poses.jsonl`: one line per frame with the camera pose in metres
-  - `coverage.ply`: rough 3D point map of the surfaces painted green, built on the phone (binary PLY, metres)
+  - `coverage.ply`: rough coloured 3D point map of the covered surfaces, built on the phone (binary PLY,
+    xyz float + rgb uchar, metres). The room card's "View 3D preview" opens it (drag to rotate, pinch to zoom).
   - `meta.json`: device, camera intrinsics, duration, quality score
 - **Import video**: the agent picks an existing house video from the gallery. The app copies it, samples
   30 frames to check sharpness and brightness, and writes `meta.json` with `"source": "imported_video"`.
@@ -18,7 +19,7 @@ Agents use this app to capture rental homes room by room and upload them for 3D 
 - **Live guidance** while recording: tracking lost, too dark, moving or turning too fast, blurry image,
   blank wall, plus a 12-segment coverage ring (one per 30° heading).
 - **Green coverage heat map**: while recording, surfaces that were captured properly are covered by a
-  smooth green wash in the camera view (10 cm cells; each good frame adds heat, 3 make a cell fully
+  smooth green wash in the camera view (7 cm cells; each good frame adds heat, 3 make a cell fully
   green; partly seen areas show faint yellow-green). Areas swept too fast, blurry or dark get no heat,
   so the agent knows where to point next. Uses the ARCore Depth API when supported, otherwise detected
   planes and feature points (`ar/CoveragePainter.kt`).

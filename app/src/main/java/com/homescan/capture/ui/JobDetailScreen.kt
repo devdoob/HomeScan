@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.homescan.capture.ar.CaptureController
 import com.homescan.capture.data.CaptureSource
 import com.homescan.capture.data.JobRepository
 import com.homescan.capture.data.RoomScan
@@ -65,6 +66,7 @@ import com.homescan.capture.data.UploadState
 import com.homescan.capture.importer.VideoImporter
 import com.homescan.capture.ui.theme.StatusColors
 import com.homescan.capture.upload.UploadScheduler
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -84,6 +86,7 @@ fun JobDetailScreen(
     settings: SettingsStore,
     onBack: () -> Unit,
     onCaptureRoom: (String) -> Unit,
+    onViewModel: (String) -> Unit,
 ) {
     val job by remember(jobId) { repository.job(jobId) }.collectAsState(initial = repository.get(jobId))
     val currentSettings by settings.settings.collectAsState()
@@ -191,6 +194,10 @@ fun JobDetailScreen(
                     room = room,
                     locked = locked || busy,
                     importState = importState?.takeIf { it.roomId == room.id },
+                    has3dPreview = remember(room.id, room.capturedAt) {
+                        File(repository.roomDir(jobId, room.id), CaptureController.COVERAGE_FILE).exists()
+                    },
+                    onView3d = { onViewModel(room.id) },
                     onScan = { onCaptureRoom(room.id) },
                     onImport = {
                         pendingImportRoomId = room.id
@@ -269,6 +276,8 @@ private fun RoomCard(
     room: RoomScan,
     locked: Boolean,
     importState: ImportState?,
+    has3dPreview: Boolean,
+    onView3d: () -> Unit,
     onScan: () -> Unit,
     onImport: () -> Unit,
     onAccept: () -> Unit,
@@ -295,6 +304,14 @@ private fun RoomCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            if (has3dPreview && importState == null) {
+                OutlinedButton(onClick = onView3d) {
+                    Icon(Icons.Default.ViewInAr, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("View 3D preview")
+                }
             }
 
             if (importState != null) {

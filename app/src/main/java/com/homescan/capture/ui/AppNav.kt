@@ -14,9 +14,11 @@ private object Routes {
     const val SETTINGS = "settings"
     const val JOB = "job/{jobId}"
     const val CAPTURE = "capture/{jobId}/{roomId}"
+    const val MODEL = "model/{jobId}/{roomId}"
 
     fun job(jobId: String) = "job/$jobId"
     fun capture(jobId: String, roomId: String) = "capture/$jobId/$roomId"
+    fun model(jobId: String, roomId: String) = "model/$jobId/$roomId"
 }
 
 @Composable
@@ -45,6 +47,21 @@ fun AppNav(repository: JobRepository, settings: SettingsStore) {
                 settings = settings,
                 onBack = { nav.popBackStack() },
                 onCaptureRoom = { roomId -> nav.navigate(Routes.capture(jobId, roomId)) },
+                onViewModel = { roomId -> nav.navigate(Routes.model(jobId, roomId)) },
+            )
+        }
+        composable(
+            Routes.MODEL,
+            arguments = listOf(
+                navArgument("jobId") { type = NavType.StringType },
+                navArgument("roomId") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            ModelViewerScreen(
+                jobId = entry.arguments?.getString("jobId").orEmpty(),
+                roomId = entry.arguments?.getString("roomId").orEmpty(),
+                repository = repository,
+                onBack = { nav.popBackStack() },
             )
         }
         composable(

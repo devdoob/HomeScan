@@ -82,6 +82,7 @@ class CaptureController(
     private val analyzer = CaptureAnalyzer()
     private val painter = CoveragePainter()
     @Volatile private var depthSupported = false
+    @Volatile private var noticeUntilNs = 0L
     private var textureNameSet = false
     private var viewportWidth = 0
     private var viewportHeight = 0
@@ -135,7 +136,7 @@ class CaptureController(
                 it.copy(
                     phase = CapturePhase.READY,
                     elapsedSec = 0f,
-                    guidance = Guidance("Recording stopped because the app was closed. Record this room again.", GuidanceLevel.ERROR),
+                    guidance = notice("Recording stopped because the app was closed. Record this room again.", GuidanceLevel.ERROR),
                 )
             }
         }
@@ -211,9 +212,12 @@ class CaptureController(
 
     fun startRecording() {
         if (_state.value.phase != CapturePhase.READY) return
-        val free = roomDir.parentFile?.usableSpace ?: 0L
+        // The job folder may not exist yet; usableSpace is 0 for a missing path.
+        val jobDir = roomDir.parentFile
+        jobDir?.mkdirs()
+        val free = jobDir?.usableSpace ?: 0L
         if (free < MIN_FREE_BYTES) {
-            _state.update { it.copy(guidance = Guidance("Not enough free storage on this phone to record.", GuidanceLevel.ERROR)) }
+            _state.update { it.copy(guidance = notice("Not enough free storage on this phone to record.", GuidanceLevel.ERROR)) }
             return
         }
         discardWorkFiles()
@@ -236,7 +240,7 @@ class CaptureController(
                 recording = false
                 discardWorkFiles()
                 _state.update {
-                    it.copy(phase = CapturePhase.READY, guidance = Guidance("Could not start recording: ${e.message}", GuidanceLevel.ERROR))
+                    it.copy(phase = CapturePhase.READY, guidance = notice("Could not start recording: ${e.message}", GuidanceLevel.ERROR))
                 }
             }
         }
@@ -332,7 +336,7 @@ class CaptureController(
             val rec = recording
             _state.update {
                 it.copy(
-                    guidance = analyzer.guidance(rec),
+                    guidance = if (System.nanoTime() < noticeUntilNs) it.guidance else analyzer.guidance(rec),
                     elapsedSec = if (rec) analyzer.elapsedSec else it.elapsedSec,
                     coveredSectors = if (rec) analyzer.coveredSectors else it.coveredSectors,
                     paintedAreaM2 = if (rec) painter.paintedAreaM2 else it.paintedAreaM2,
@@ -348,7 +352,7 @@ class CaptureController(
         if (ioError || !videoFile.exists()) {
             discardWorkFiles()
             _state.update {
-                it.copy(phase = CapturePhase.READY, guidance = Guidance("Recording failed (storage error). Try again.", GuidanceLevel.ERROR))
+                it.copy(phase = CapturePhase.READY, guidance = notice("Recording failed (storage error). Try again.", GuidanceLevel.ERROR))
             }
             return
         }
@@ -402,6 +406,12 @@ class CaptureController(
         workDir.deleteRecursively()
     }
 
+    /** A message that stays on screen for a few seconds instead of being replaced by live guidance. */
+    private fun notice(message: String, level: GuidanceLevel): Guidance {
+        noticeUntilNs = System.nanoTime() + 6_000_000_000L
+        return Guidance(message, level)
+    }
+
     private fun fail(message: String) {
         _state.update { it.copy(phase = CapturePhase.ERROR, error = message) }
     }
@@ -419,6 +429,6 @@ class CaptureController(
         /** Hard cap per room so one recording cannot fill the phone. */
         const val MAX_RECORDING_SEC = 300f
         /** Refuse to start recording below this much free space. */
-        const val MIN_FREE_BYTES = 1L * 1024 * 1024 * 1024
+        const val MIN_FREE_BYTES = 500L * 1024 * 1024
     }
 }

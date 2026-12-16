@@ -284,7 +284,7 @@ private fun ReviewCard(report: QualityReport, saving: Boolean, onKeep: () -> Uni
             val color = if (report.passed) StatusColors.good else StatusColors.warning
             Text("Quality ${report.score}/100", style = MaterialTheme.typography.headlineSmall, color = color)
             Text(
-                if (report.passed) "Good scan. Save it and move to the next room."
+                if (report.passed) "Good scan. Save it, then open \"View 3D preview\" on the room to look around it."
                 else "This scan may produce a poor 3D model. Scanning again is recommended.",
                 style = MaterialTheme.typography.bodyMedium,
             )

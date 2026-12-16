@@ -15,7 +15,7 @@ import java.nio.FloatBuffer
  * Shows captured surfaces as a green heat map in the live preview, so the agent can see what has
  * been recorded properly and what is still missing.
  *
- * The world is divided into 10 cm cells. Each sighting of a cell in a good frame (tracking,
+ * The world is divided into 7 cm cells. Each sighting of a cell in a good frame (tracking,
  * steady, sharp, bright enough) adds heat; after [FULL_OBSERVATIONS] sightings the cell is fully
  * covered. Frames taken while moving too fast add nothing, so areas swept too quickly stay clear.
  *
@@ -34,6 +34,16 @@ class CoveragePainter {
     private val vertices: FloatBuffer =
         ByteBuffer.allocateDirect(MAX_POINTS * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val counts = ByteArray(MAX_POINTS)
+    /** Camera colour of each cell (r, g, b), sampled when the cell is first seen. */
+    private val colors = ByteArray(MAX_POINTS * 3)
+
+    // Camera image of the frame being processed, used to colour new cells.
+    private var image: android.media.Image? = null
+    private val camFromWorld = FloatArray(16)
+    private var ifx = 0f
+    private var ify = 0f
+    private var icx = 0f
+    private var icy = 0f
     private val lastFrame = IntArray(MAX_POINTS)
     private var cellCount = 0
 
@@ -126,12 +136,75 @@ class CoveragePainter {
      */
     fun update(frame: Frame, depthSupported: Boolean, viewWidth: Int, viewHeight: Int) {
         frameIndex++
-        if (depthSupported) {
-            if (frameIndex % 2 == 0) updateFromDepth(frame)
-        } else {
-            if (frameIndex % 4 == 0) updateFromHitTests(frame, viewWidth, viewHeight)
-            if (frameIndex % 3 == 0) updateFromFeaturePoints(frame)
+        val hits = !depthSupported && frameIndex % 4 == 0
+        val features = !depthSupported && frameIndex % 3 == 0
+        val depth = depthSupported && frameIndex % 2 == 0
+        if (!hits && !features && !depth) return
+        beginColorSampling(frame)
+        try {
+            if (depth) updateFromDepth(frame)
+            if (hits) updateFromHitTests(frame, viewWidth, viewHeight)
+            if (features) updateFromFeaturePoints(frame)
+        } finally {
+            image?.close()
+            image = null
         }
+    }
+
+    private fun beginColorSampling(frame: Frame) {
+        image = try {
+            frame.acquireCameraImage()
+        } catch (_: Exception) {
+            null
+        }
+        val img = image ?: return
+        val intr = frame.camera.imageIntrinsics
+        val dims = intr.imageDimensions
+        val sx = img.width.toFloat() / dims[0]
+        val sy = img.height.toFloat() / dims[1]
+        ifx = intr.focalLength[0] * sx
+        ify = intr.focalLength[1] * sy
+        icx = intr.principalPoint[0] * sx
+        icy = intr.principalPoint[1] * sy
+        frame.camera.pose.inverse().toMatrix(camFromWorld, 0)
+    }
+
+    /** Projects a world point into the camera image and stores its colour for cell [i]. */
+    private fun sampleColor(i: Int, x: Float, y: Float, z: Float) {
+        var r = 150
+        var g = 150
+        var b = 150
+        val img = image
+        if (img != null) {
+            val m = camFromWorld
+            val xc = m[0] * x + m[4] * y + m[8] * z + m[12]
+            val yc = m[1] * x + m[5] * y + m[9] * z + m[13]
+            val zc = m[2] * x + m[6] * y + m[10] * z + m[14]
+            if (zc < -0.05f) {
+                val d = -zc
+                val u = (ifx * xc / d + icx).toInt()
+                val v = (icy - ify * yc / d).toInt()
+                if (u >= 0 && v >= 0 && u < img.width && v < img.height) {
+                    val planes = img.planes
+                    val yi = v * planes[0].rowStride + u * planes[0].pixelStride
+                    val ci = (v / 2) * planes[1].rowStride + (u / 2) * planes[1].pixelStride
+                    val yb = planes[0].buffer
+                    val ub = planes[1].buffer
+                    val vb = planes[2].buffer
+                    if (yi < yb.limit() && ci < ub.limit() && ci < vb.limit()) {
+                        val yy = yb.get(yi).toInt() and 0xFF
+                        val uu = (ub.get(ci).toInt() and 0xFF) - 128
+                        val vv = (vb.get(ci).toInt() and 0xFF) - 128
+                        r = (yy + 1.402f * vv).toInt().coerceIn(0, 255)
+                        g = (yy - 0.344f * uu - 0.714f * vv).toInt().coerceIn(0, 255)
+                        b = (yy + 1.772f * uu).toInt().coerceIn(0, 255)
+                    }
+                }
+            }
+        }
+        colors[i * 3] = r.toByte()
+        colors[i * 3 + 1] = g.toByte()
+        colors[i * 3 + 2] = b.toByte()
     }
 
     private fun updateFromDepth(frame: Frame) {
@@ -246,6 +319,7 @@ class CoveragePainter {
             counts[i] = 1
             lastFrame[i] = frameIndex
             cells[key] = i
+            sampleColor(i, x, y, z)
             return
         }
         if (lastFrame[existing] == frameIndex || counts[existing] >= FULL_OBSERVATIONS) return
@@ -257,7 +331,7 @@ class CoveragePainter {
     }
 
     /**
-     * Saves the fully covered cells as a binary PLY point cloud: a rough 3D model of the room
+     * Saves the fully covered cells as a coloured binary PLY point cloud: a rough 3D model of the room
      * built on the phone (ARCore world frame, metres). The backend can use it as a preview and to
      * check which parts of the room were covered.
      */
@@ -265,11 +339,13 @@ class CoveragePainter {
         val n = paintedCells
         val header = "ply\nformat binary_little_endian 1.0\n" +
             "comment HomeScan coverage map, cell size ${CELL} m\n" +
-            "element vertex $n\nproperty float x\nproperty float y\nproperty float z\nend_header\n"
-        val body = ByteBuffer.allocate(n * 12).order(ByteOrder.LITTLE_ENDIAN)
+            "element vertex $n\nproperty float x\nproperty float y\nproperty float z\n" +
+            "property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n"
+        val body = ByteBuffer.allocate(n * 15).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until cellCount) {
             if (counts[i] < FULL_OBSERVATIONS) continue
             body.putFloat(vertices.get(i * 4)).putFloat(vertices.get(i * 4 + 1)).putFloat(vertices.get(i * 4 + 2))
+            body.put(colors, i * 3, 3)
         }
         file.outputStream().buffered().use { out ->
             out.write(header.toByteArray(Charsets.US_ASCII))
@@ -349,14 +425,14 @@ class CoveragePainter {
 
     companion object {
         /** Cell edge length in metres. */
-        const val CELL = 0.10f
+        const val CELL = 0.07f
         /** Sightings in separate good frames before a cell counts as fully covered. */
         const val FULL_OBSERVATIONS = 3
         const val MIN_RANGE = 0.3f
         const val MAX_RANGE = 5.0f
-        const val MAX_POINTS = 80_000
+        const val MAX_POINTS = 120_000
         /** Blob diameter in metres; three cells wide so neighbours merge into a smooth wash. */
-        private const val BLOB_SIZE = 0.32f
+        private const val BLOB_SIZE = 0.22f
 
         private const val BLOB_VERTEX = """
             uniform mat4 u_ViewProj;
