@@ -12,55 +12,110 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /**
- * "Paints" captured surfaces green in the live preview so the agent can see what has been
- * recorded properly and what is still missing.
+ * Shows captured surfaces as a green heat map in the live preview, so the agent can see what has
+ * been recorded properly and what is still missing.
  *
- * The world is divided into 10 cm cells. A cell turns green once it has been seen in
- * [MIN_OBSERVATIONS] different good frames (tracking, steady, sharp, bright enough). Frames taken
- * while moving too fast add nothing, so areas swept too quickly stay unpainted.
+ * The world is divided into 10 cm cells. Each sighting of a cell in a good frame (tracking,
+ * steady, sharp, bright enough) adds heat; after [FULL_OBSERVATIONS] sightings the cell is fully
+ * covered. Frames taken while moving too fast add nothing, so areas swept too quickly stay clear.
+ *
+ * Drawing is a real heat map: every cell is drawn as a soft blob into a low-resolution offscreen
+ * texture with additive blending, and that texture is laid over the camera image through a
+ * yellow-to-green colour ramp. Neighbouring cells merge into one smooth wash instead of dots.
  *
  * Surface points come from the ARCore Depth API when the phone supports it; otherwise from plane
  * hit tests and tracked feature points. GL thread only.
  */
 class CoveragePainter {
 
-    /** cell key -> (last frame counted shl 8) or observation count; DONE once painted. */
-    private val cells = HashMap<Long, Long>()
+    /** cell key -> index into the vertex and counter arrays. */
+    private val cells = HashMap<Long, Int>()
+    /** x, y, z, heat (0..1) per cell. */
     private val vertices: FloatBuffer =
-        ByteBuffer.allocateDirect(MAX_POINTS * 3 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        ByteBuffer.allocateDirect(MAX_POINTS * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private val counts = ByteArray(MAX_POINTS)
+    private val lastFrame = IntArray(MAX_POINTS)
+    private var cellCount = 0
 
+    /** Cells that reached full coverage. */
     var paintedCells: Int = 0
         private set
 
-    /** Rough painted surface area in square metres. */
+    /** Rough fully covered surface area in square metres. */
     val paintedAreaM2: Float get() = paintedCells * CELL * CELL
 
-    private var program = 0
-    private var positionAttrib = 0
-    private var mvpUniform = 0
-    private var scaleUniform = 0
+    // Pass 1: heat blobs into an offscreen texture.
+    private var blobProgram = 0
+    private var blobPosition = 0
+    private var blobHeat = 0
+    private var blobViewProj = 0
+    private var blobScale = 0
+    // Pass 2: colour ramp over the camera image.
+    private var rampProgram = 0
+    private var rampPosition = 0
+    private var rampTexture = 0
+    private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
-    private var frameIndex = 0L
+    private var fbo = 0
+    private var heatTexture = 0
+    private var heatWidth = 0
+    private var heatHeight = 0
+    private var fboReady = false
+
+    private var frameIndex = 0
     private val poseMatrix = FloatArray(16)
     private val view = FloatArray(16)
     private val proj = FloatArray(16)
     private val viewProj = FloatArray(16)
 
     fun createOnGlThread() {
-        val vs = compile(GLES20.GL_VERTEX_SHADER, VERTEX_SHADER)
-        val fs = compile(GLES20.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
-        program = GLES20.glCreateProgram().also {
-            GLES20.glAttachShader(it, vs)
-            GLES20.glAttachShader(it, fs)
-            GLES20.glLinkProgram(it)
+        blobProgram = link(BLOB_VERTEX, BLOB_FRAGMENT)
+        blobPosition = GLES20.glGetAttribLocation(blobProgram, "a_Position")
+        blobHeat = GLES20.glGetAttribLocation(blobProgram, "a_Heat")
+        blobViewProj = GLES20.glGetUniformLocation(blobProgram, "u_ViewProj")
+        blobScale = GLES20.glGetUniformLocation(blobProgram, "u_PointScale")
+        rampProgram = link(RAMP_VERTEX, RAMP_FRAGMENT)
+        rampPosition = GLES20.glGetAttribLocation(rampProgram, "a_Position")
+        rampTexture = GLES20.glGetUniformLocation(rampProgram, "u_Heat")
+        fbo = 0
+        heatTexture = 0
+        fboReady = false
+    }
+
+    /** (Re)creates the quarter-resolution heat texture. Call from onSurfaceChanged. */
+    fun onSurfaceChanged(width: Int, height: Int) {
+        heatWidth = maxOf(1, width / 4)
+        heatHeight = maxOf(1, height / 4)
+        val ids = IntArray(1)
+        if (heatTexture == 0) {
+            GLES20.glGenTextures(1, ids, 0)
+            heatTexture = ids[0]
         }
-        positionAttrib = GLES20.glGetAttribLocation(program, "a_Position")
-        mvpUniform = GLES20.glGetUniformLocation(program, "u_ViewProj")
-        scaleUniform = GLES20.glGetUniformLocation(program, "u_PointScale")
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, heatTexture)
+        GLES20.glTexImage2D(
+            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, heatWidth, heatHeight, 0,
+            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null,
+        )
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        if (fbo == 0) {
+            GLES20.glGenFramebuffers(1, ids, 0)
+            fbo = ids[0]
+        }
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
+        GLES20.glFramebufferTexture2D(
+            GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, heatTexture, 0,
+        )
+        fboReady = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
     }
 
     fun reset() {
         cells.clear()
+        cellCount = 0
         paintedCells = 0
         frameIndex = 0
     }
@@ -71,12 +126,11 @@ class CoveragePainter {
      */
     fun update(frame: Frame, depthSupported: Boolean, viewWidth: Int, viewHeight: Int) {
         frameIndex++
-        if (paintedCells >= MAX_POINTS) return
         if (depthSupported) {
-            if (frameIndex % 2 == 0L) updateFromDepth(frame)
+            if (frameIndex % 2 == 0) updateFromDepth(frame)
         } else {
-            if (frameIndex % 4 == 0L) updateFromHitTests(frame, viewWidth, viewHeight)
-            if (frameIndex % 3 == 0L) updateFromFeaturePoints(frame)
+            if (frameIndex % 4 == 0) updateFromHitTests(frame, viewWidth, viewHeight)
+            if (frameIndex % 3 == 0) updateFromFeaturePoints(frame)
         }
     }
 
@@ -107,9 +161,9 @@ class CoveragePainter {
             val stepX = maxOf(1, w / 40)
             val stepY = maxOf(1, h / 30)
             // Shift the sampling grid a little every frame so gaps fill in.
-            var y = (frameIndex % stepY).toInt()
+            var y = (frameIndex % stepY)
             while (y < h) {
-                var x = (frameIndex % stepX).toInt()
+                var x = (frameIndex % stepX)
                 while (x < w) {
                     val mm = buf.getShort(y * rowStride + x * pixelStride).toInt() and 0xFFFF
                     val d = mm / 1000f
@@ -175,33 +229,37 @@ class CoveragePainter {
         }
     }
 
-    /** Count one sighting of the cell containing this world point; paint it when seen enough. */
+    /** Count one sighting of the cell containing this world point; heat grows with each good frame. */
     private fun observe(x: Float, y: Float, z: Float) {
         val ix = Math.floor((x / CELL).toDouble()).toLong()
         val iy = Math.floor((y / CELL).toDouble()).toLong()
         val iz = Math.floor((z / CELL).toDouble()).toLong()
         val key = ((ix and 0x1FFFFF) shl 42) or ((iy and 0x1FFFFF) shl 21) or (iz and 0x1FFFFF)
-        val state = cells[key] ?: 0L
-        if (state == DONE) return
-        if (state shr 8 == frameIndex) return // already counted in this frame
-        val count = (state and 0xFF) + 1
-        if (count >= MIN_OBSERVATIONS) {
-            if (paintedCells >= MAX_POINTS) return
-            val base = paintedCells * 3
-            vertices.put(base, (ix + 0.5f) * CELL)
-            vertices.put(base + 1, (iy + 0.5f) * CELL)
-            vertices.put(base + 2, (iz + 0.5f) * CELL)
-            paintedCells++
-            cells[key] = DONE
-        } else {
-            cells[key] = (frameIndex shl 8) or count
+        val existing = cells[key]
+        if (existing == null) {
+            if (cellCount >= MAX_POINTS) return
+            val i = cellCount++
+            vertices.put(i * 4, (ix + 0.5f) * CELL)
+            vertices.put(i * 4 + 1, (iy + 0.5f) * CELL)
+            vertices.put(i * 4 + 2, (iz + 0.5f) * CELL)
+            vertices.put(i * 4 + 3, 1f / FULL_OBSERVATIONS)
+            counts[i] = 1
+            lastFrame[i] = frameIndex
+            cells[key] = i
+            return
         }
+        if (lastFrame[existing] == frameIndex || counts[existing] >= FULL_OBSERVATIONS) return
+        val c = counts[existing] + 1
+        counts[existing] = c.toByte()
+        lastFrame[existing] = frameIndex
+        vertices.put(existing * 4 + 3, c.toFloat() / FULL_OBSERVATIONS)
+        if (c >= FULL_OBSERVATIONS) paintedCells++
     }
 
     /**
-     * Saves the painted cells as a binary PLY point cloud: a rough 3D model of the room built on
-     * the phone (ARCore world frame, metres). The backend can use it as a preview and to check
-     * which parts of the room were covered.
+     * Saves the fully covered cells as a binary PLY point cloud: a rough 3D model of the room
+     * built on the phone (ARCore world frame, metres). The backend can use it as a preview and to
+     * check which parts of the room were covered.
      */
     fun writePly(file: java.io.File) {
         val n = paintedCells
@@ -209,33 +267,74 @@ class CoveragePainter {
             "comment HomeScan coverage map, cell size ${CELL} m\n" +
             "element vertex $n\nproperty float x\nproperty float y\nproperty float z\nend_header\n"
         val body = ByteBuffer.allocate(n * 12).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until n * 3) body.putFloat(vertices.get(i))
+        for (i in 0 until cellCount) {
+            if (counts[i] < FULL_OBSERVATIONS) continue
+            body.putFloat(vertices.get(i * 4)).putFloat(vertices.get(i * 4 + 1)).putFloat(vertices.get(i * 4 + 2))
+        }
         file.outputStream().buffered().use { out ->
             out.write(header.toByteArray(Charsets.US_ASCII))
-            out.write(body.array())
+            out.write(body.array(), 0, body.position())
         }
     }
 
-    fun draw(camera: Camera, viewportHeight: Int) {
-        if (paintedCells == 0) return
+    fun draw(camera: Camera, viewportWidth: Int, viewportHeight: Int) {
+        if (cellCount == 0 || !fboReady) return
         camera.getViewMatrix(view, 0)
         camera.getProjectionMatrix(proj, 0, 0.05f, 30f)
         Matrix.multiplyMM(viewProj, 0, proj, 0, view, 0)
 
-        GLES20.glUseProgram(program)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        GLES20.glUniformMatrix4fv(mvpUniform, 1, false, viewProj, 0)
-        // Pixel size of one splash at 1 m: world size × vertical focal length in pixels.
-        GLES20.glUniform1f(scaleUniform, SPLASH_SIZE * proj[5] * viewportHeight / 2f)
+
+        // Pass 1: add up heat blobs in the offscreen texture.
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
+        GLES20.glViewport(0, 0, heatWidth, heatHeight)
+        GLES20.glClearColor(0f, 0f, 0f, 0f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
+        GLES20.glUseProgram(blobProgram)
+        GLES20.glUniformMatrix4fv(blobViewProj, 1, false, viewProj, 0)
+        // Pixel size of one blob at 1 m: world size x vertical focal length in heat-texture pixels.
+        GLES20.glUniform1f(blobScale, BLOB_SIZE * proj[5] * heatHeight / 2f)
         vertices.position(0)
-        GLES20.glVertexAttribPointer(positionAttrib, 3, GLES20.GL_FLOAT, false, 0, vertices)
-        GLES20.glEnableVertexAttribArray(positionAttrib)
-        GLES20.glDrawArrays(GLES20.GL_POINTS, 0, paintedCells)
-        GLES20.glDisableVertexAttribArray(positionAttrib)
+        GLES20.glVertexAttribPointer(blobPosition, 3, GLES20.GL_FLOAT, false, 16, vertices)
+        vertices.position(3)
+        GLES20.glVertexAttribPointer(blobHeat, 1, GLES20.GL_FLOAT, false, 16, vertices)
+        vertices.position(0)
+        GLES20.glEnableVertexAttribArray(blobPosition)
+        GLES20.glEnableVertexAttribArray(blobHeat)
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 0, cellCount)
+        GLES20.glDisableVertexAttribArray(blobPosition)
+        GLES20.glDisableVertexAttribArray(blobHeat)
+
+        // Pass 2: lay the heat over the camera image through the colour ramp.
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        GLES20.glViewport(0, 0, viewportWidth, viewportHeight)
+        GLES20.glClearColor(0f, 0f, 0f, 1f)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glUseProgram(rampProgram)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, heatTexture)
+        GLES20.glUniform1i(rampTexture, 0)
+        quad.position(0)
+        GLES20.glVertexAttribPointer(rampPosition, 2, GLES20.GL_FLOAT, false, 0, quad)
+        GLES20.glEnableVertexAttribArray(rampPosition)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GLES20.glDisableVertexAttribArray(rampPosition)
+
         GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+    }
+
+    private fun link(vertex: String, fragment: String): Int {
+        val program = GLES20.glCreateProgram()
+        GLES20.glAttachShader(program, compile(GLES20.GL_VERTEX_SHADER, vertex))
+        GLES20.glAttachShader(program, compile(GLES20.GL_FRAGMENT_SHADER, fragment))
+        GLES20.glLinkProgram(program)
+        val status = IntArray(1)
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0)
+        check(status[0] == GLES20.GL_TRUE) { "Program link failed: ${GLES20.glGetProgramInfoLog(program)}" }
+        return program
     }
 
     private fun compile(type: Int, source: String): Int {
@@ -251,32 +350,59 @@ class CoveragePainter {
     companion object {
         /** Cell edge length in metres. */
         const val CELL = 0.10f
-        /** Sightings in separate good frames before a cell turns green. */
-        const val MIN_OBSERVATIONS = 3
+        /** Sightings in separate good frames before a cell counts as fully covered. */
+        const val FULL_OBSERVATIONS = 3
         const val MIN_RANGE = 0.3f
         const val MAX_RANGE = 5.0f
-        const val MAX_POINTS = 60_000
-        private const val DONE = Long.MAX_VALUE
-        /** Splash diameter in metres; larger than a cell so neighbours blend together. */
-        private const val SPLASH_SIZE = 0.16f
+        const val MAX_POINTS = 80_000
+        /** Blob diameter in metres; three cells wide so neighbours merge into a smooth wash. */
+        private const val BLOB_SIZE = 0.32f
 
-        private const val VERTEX_SHADER = """
+        private const val BLOB_VERTEX = """
             uniform mat4 u_ViewProj;
             uniform float u_PointScale;
             attribute vec3 a_Position;
+            attribute float a_Heat;
+            varying float v_Heat;
             void main() {
                 gl_Position = u_ViewProj * vec4(a_Position, 1.0);
-                gl_PointSize = clamp(u_PointScale / max(gl_Position.w, 0.05), 3.0, 128.0);
+                gl_PointSize = clamp(u_PointScale / max(gl_Position.w, 0.05), 2.0, 96.0);
+                v_Heat = a_Heat;
             }
         """
 
-        private const val FRAGMENT_SHADER = """
+        private const val BLOB_FRAGMENT = """
             precision mediump float;
+            varying float v_Heat;
             void main() {
-                float d = length(gl_PointCoord - vec2(0.5));
-                if (d > 0.5) discard;
-                float alpha = 0.45 * smoothstep(0.5, 0.25, d);
-                gl_FragColor = vec4(0.10, 0.90, 0.35, alpha);
+                vec2 c = gl_PointCoord - vec2(0.5);
+                float g = exp(-dot(c, c) * 14.0) * v_Heat * 0.45;
+                gl_FragColor = vec4(g, g, g, g);
+            }
+        """
+
+        private const val RAMP_VERTEX = """
+            attribute vec2 a_Position;
+            varying vec2 v_Uv;
+            void main() {
+                gl_Position = vec4(a_Position, 0.0, 1.0);
+                v_Uv = a_Position * 0.5 + 0.5;
+            }
+        """
+
+        // Light heat (seen once or twice, or the edge of a covered area) is yellow-green and faint;
+        // full heat is solid green.
+        private const val RAMP_FRAGMENT = """
+            precision mediump float;
+            uniform sampler2D u_Heat;
+            varying vec2 v_Uv;
+            void main() {
+                float h = clamp(texture2D(u_Heat, v_Uv).r, 0.0, 1.0);
+                vec3 partial = vec3(0.80, 0.90, 0.20);
+                vec3 full = vec3(0.05, 0.85, 0.30);
+                vec3 color = mix(partial, full, smoothstep(0.35, 0.85, h));
+                float alpha = 0.55 * smoothstep(0.04, 0.55, h);
+                gl_FragColor = vec4(color, alpha);
             }
         """
     }

@@ -200,7 +200,7 @@ private fun TopRow(roomName: String, state: CaptureUiState, onClose: () -> Unit)
             if (state.phase == CapturePhase.RECORDING) {
                 Text("● REC ${formatTime(state.elapsedSec)}", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
                 Text(
-                    "Green = captured · about ${state.paintedAreaM2.roundToInt()} m²",
+                    "Green = covered, yellow = keep scanning · about ${state.paintedAreaM2.roundToInt()} m²",
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
                 )

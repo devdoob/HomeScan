@@ -282,6 +282,7 @@ class CaptureController(
         viewportWidth = width
         viewportHeight = height
         viewportChanged = true
+        painter.onSurfaceChanged(width, height)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -310,7 +311,7 @@ class CaptureController(
         if (recording) {
             // Paint surfaces green only from good frames, so areas swept too fast stay unpainted.
             if (analyzer.frameIsGood) painter.update(frame, depthSupported, viewportWidth, viewportHeight)
-            painter.draw(frame.camera, viewportHeight)
+            painter.draw(frame.camera, viewportWidth, viewportHeight)
             poseLogger?.log(frame)
             if (intrinsics == null && frame.camera.trackingState == com.google.ar.core.TrackingState.TRACKING) {
                 intrinsics = frame.camera.textureIntrinsics.let { ci ->
