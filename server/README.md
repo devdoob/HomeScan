@@ -27,7 +27,9 @@ Tests: `.\.venv\Scripts\python -m pytest -q`
    ```
    This applies on every network profile but only accepts devices on the same network.
 3. On the phone's browser open `http://<laptop-ip>:8000/health`; it must show `{"status":"ok"}`.
-4. Build and install the app pointing at the laptop (from the repo root):
+4. In the app open Settings (gear icon) and set **Server address** to `http://<laptop-ip>:8000`.
+   No rebuild is needed when the laptop's address changes. To change the built-in default instead,
+   build with:
    ```powershell
    .\gradlew installDebug -PapiBaseUrl=http://<laptop-ip>:8000
    ```

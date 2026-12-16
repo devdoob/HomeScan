@@ -63,7 +63,11 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val jobId = inputData.getString(KEY_JOB_ID) ?: return@withContext Result.failure()
         val initial = repo.get(jobId) ?: return@withContext Result.failure()
-        val api = UploadApi(BuildConfig.API_BASE_URL, app.settings.settings.value.agentName)
+        val current = app.settings.settings.value
+        val baseUrl = current.serverUrl.trim().trimEnd('/').let {
+            if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it"
+        }
+        val api = UploadApi(baseUrl, current.agentName)
 
         repo.updateJob(jobId) { it.copy(uploadState = UploadState.UPLOADING, uploadError = null) }
         try {

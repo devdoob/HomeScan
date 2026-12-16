@@ -53,6 +53,15 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            OutlinedTextField(
+                value = s.serverUrl,
+                onValueChange = settings::setServerUrl,
+                label = { Text("Server address") },
+                placeholder = { Text("http://192.168.1.9:8000") },
+                supportingText = { Text("The laptop's Wi-Fi address and port. Phone and laptop must be on the same Wi-Fi.") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Upload on mobile data", style = MaterialTheme.typography.titleMedium)
@@ -65,7 +74,7 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
                 Switch(checked = s.allowMobileData, onCheckedChange = settings::setAllowMobileData)
             }
             Text(
-                "Server: ${BuildConfig.API_BASE_URL}\nVersion ${BuildConfig.VERSION_NAME}",
+                "Version ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
