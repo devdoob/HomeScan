@@ -1,10 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { I18n, LANGS } from '../core/i18n';
 import { Store } from '../core/store';
 import { Photos } from '../core/photos';
 import { Item } from '../core/models';
+import { BackService } from '../core/back';
 
 const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0'];
 
@@ -146,7 +147,8 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
     .link { min-height: 44px; border: 0; background: transparent; color: var(--accent); font-weight: 600; text-decoration: underline; }
   `,
 })
-export class HomeScreen {
+export class HomeScreen implements OnDestroy {
+  private readonly back = inject(BackService);
   readonly i = inject(I18n);
   readonly store = inject(Store);
   readonly photos = inject(Photos);
@@ -158,6 +160,29 @@ export class HomeScreen {
   readonly newName = signal('');
   readonly sourceFor = signal<Item | null>(null);
   readonly pending = signal<{ item: Item; dataUrl: string; source: 'camera' | 'gallery' } | null>(null);
+
+  constructor() {
+    // Android back closes whichever sheet is open before it does anything else.
+    this.back.setOverlayCloser(() => {
+      for (const sheet of [this.pending, this.sourceFor] as { (): unknown; set(v: null): void }[]) {
+        if (sheet()) {
+          sheet.set(null);
+          return true;
+        }
+      }
+      for (const flag of [this.adding, this.menu]) {
+        if (flag()) {
+          flag.set(false);
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.back.setOverlayCloser(null);
+  }
 
   tint(n: number): string {
     return TINTS[n % TINTS.length];

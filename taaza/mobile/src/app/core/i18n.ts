@@ -12,6 +12,10 @@ const en: Dict = {
   'common.add': 'Add',
   'common.done': 'Done',
 
+  'exit.title': 'Do you really want to close the app?',
+  'exit.yes': 'Yes, close',
+  'exit.no': 'No, stay',
+
   'welcome.title': "Tell your customers what's fresh, every day",
   'welcome.lead': 'Taaza makes a daily post for your WhatsApp channel in about 30 seconds. It is free.',
   'welcome.s1': 'Tap what is fresh today',
@@ -134,6 +138,10 @@ const ur: Dict = {
   'common.cancel': 'منسوخ',
   'common.add': 'شامل کریں',
   'common.done': 'ہو گیا',
+
+  'exit.title': 'کیا آپ واقعی ایپ بند کرنا چاہتے ہیں؟',
+  'exit.yes': 'ہاں، بند کریں',
+  'exit.no': 'نہیں، رہنے دیں',
 
   'welcome.title': 'اپنے گاہکوں کو روز بتائیں کہ آج کیا تازہ ہے',
   'welcome.lead': 'تازہ آپ کے واٹس ایپ چینل کے لیے روزانہ کی پوسٹ تقریباً 30 سیکنڈ میں بناتا ہے۔ یہ مفت ہے۔',

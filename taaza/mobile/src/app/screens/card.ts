@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { I18n, LANGS } from '../core/i18n';
@@ -7,6 +7,7 @@ import { Photos } from '../core/photos';
 import { CardInput, CardRenderer } from '../core/card';
 import { Sharer } from '../core/share';
 import { CARD_COLORS, Lang, todayKey } from '../core/models';
+import { BackService } from '../core/back';
 
 @Component({
   selector: 'app-card',
@@ -78,7 +79,8 @@ import { CARD_COLORS, Lang, todayKey } from '../core/models';
     textarea { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--line-strong); background: #fff; font: inherit; resize: none; }
   `,
 })
-export class CardScreen {
+export class CardScreen implements OnDestroy {
+  private readonly back = inject(BackService);
   readonly i = inject(I18n);
   readonly store = inject(Store);
   private readonly photos = inject(Photos);
@@ -116,6 +118,12 @@ export class CardScreen {
   constructor() {
     if (this.chosen().length === 0) void this.router.navigateByUrl('/home');
     this.caption.set(this.buildCaption());
+    // Back while the "Did you post it?" question is open counts as "Not yet".
+    this.back.setOverlayCloser(() => {
+      if (!this.asking()) return false;
+      this.asking.set(null);
+      return true;
+    });
     let run = 0;
     effect(() => {
       const input = this.input();
@@ -124,6 +132,10 @@ export class CardScreen {
         if (mine === run) this.preview.set(canvas.toDataURL('image/jpeg', 0.9));
       });
     });
+  }
+
+  ngOnDestroy(): void {
+    this.back.setOverlayCloser(null);
   }
 
   private buildCaption(): string {
