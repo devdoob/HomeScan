@@ -52,14 +52,18 @@ Not yet confirmed on device: whether the green heat map looks right on walls, an
 tracking starts reliably (one screenshot showed "blank wall" guidance in a feature-rich scene before
 recording). Uploads have never run against a real server.
 
-## Next task: the server (does not exist yet)
+## Server (`server/`): upload API done, pipeline not started
 
-Usman wants his **laptop to act as the server** for this app. Suggested location: a `server/`
-folder in this repo. Ask him first: laptop OS, and whether it has an **NVIDIA GPU (model, VRAM)**.
-gsplat training needs CUDA; without it only steps 1–3 below can run locally and training needs a
-rented GPU.
+Usman's **laptop is the server**: Windows 11, Intel UHD graphics only, **no NVIDIA GPU**, so gsplat
+training (step 5) needs a rented GPU. See `server/README.md` for run and phone-connection steps.
 
-1. **Upload API** implementing the contract in `README.md` ("Upload API"):
+- Step 1 is built: Starlette + SQLite + disk in `server/app/main.py`, 16 tests pass, and a simulated
+  16 MB upload over the LAN address round-tripped byte for byte. Not yet tested with the real phone.
+- **The laptop's Windows Application Control policy blocks unsigned native DLLs.** FastAPI could not
+  load (`pydantic-core`), hence Starlette. Do not work around the policy. Expect the same block for
+  numpy/OpenCV; ffmpeg is not installed either. Decide with Usman where step 3 onwards should run.
+
+1. **Upload API** (done) implementing the contract in `README.md` ("Upload API"):
    `POST /v1/scan-jobs` (upsert on `client_job_id`), `POST /v1/scan-jobs/{id}/files`,
    `PUT /v1/uploads/{id}/chunks/{index}` (verify `X-Chunk-Sha256`, 8 MB chunks),
    `POST /v1/uploads/{id}/complete`, `POST /v1/scan-jobs/{id}/submit`.

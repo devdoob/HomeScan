@@ -8,5 +8,9 @@
 /captures/
 .externalNativeBuild/
 .cxx/
+/server/.venv/
+/server/data/
+__pycache__/
+.pytest_cache/
 *.apk
 *.aab
