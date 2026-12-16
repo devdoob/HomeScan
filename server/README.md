@@ -23,9 +23,9 @@ Tests: `.\.venv\Scripts\python -m pytest -q`
    (the "Wireless LAN adapter Wi-Fi" IPv4 address, e.g. `192.168.1.9`; ignore virtual adapters).
 2. Allow the port through Windows Firewall once, from an **administrator** PowerShell:
    ```powershell
-   New-NetFirewallRule -DisplayName "HomeScan server" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
+   New-NetFirewallRule -DisplayName "HomeScan server" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -RemoteAddress LocalSubnet
    ```
-   The Wi-Fi network must be set to "Private" in Windows for this rule to apply.
+   This applies on every network profile but only accepts devices on the same network.
 3. On the phone's browser open `http://<laptop-ip>:8000/health`; it must show `{"status":"ok"}`.
 4. Build and install the app pointing at the laptop (from the repo root):
    ```powershell
