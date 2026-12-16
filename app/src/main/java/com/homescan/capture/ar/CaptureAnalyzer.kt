@@ -48,7 +48,6 @@ class CaptureAnalyzer {
 
     private val t = FloatArray(3)
     private val q = FloatArray(4)
-    private val z = FloatArray(3)
 
     /** True when the latest frame is good enough to count as captured (tracking, steady, sharp, lit). */
     var frameIsGood: Boolean = false
@@ -139,7 +138,7 @@ class CaptureAnalyzer {
 
         // Coverage: which 30° headings around the room were seen while tracking, steady and sharp.
         if (tracking && !tooFast && lastMetrics?.isSharp != false) {
-            camera.pose.getZAxis(z, 0)
+            val z = camera.pose.zAxis
             // The camera looks along -Z; heading is measured in the horizontal (XZ) plane.
             val heading = Math.toDegrees(atan2(-z[0].toDouble(), -z[2].toDouble()))
             val normalized = (heading + 360.0) % 360.0
