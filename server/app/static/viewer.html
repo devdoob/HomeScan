@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeScan preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14171c; color: #e8eaed;
+               font: 14px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  canvas { display: block; touch-action: none; }
+  #panel { position: fixed; top: 12px; left: 12px; max-width: min(340px, calc(100vw - 24px));
+           background: rgba(20, 23, 28, .82); border: 1px solid #2c323b; border-radius: 10px; padding: 12px 14px; }
+  #panel h1 { font-size: 16px; margin: 0 0 2px; }
+  #panel p { margin: 4px 0; color: #aab1bb; }
+  #rooms { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  button { font: inherit; color: inherit; background: #232830; border: 1px solid #3a424d;
+           border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #2f6f4f; border-color: #3f9068; }
+  label { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #aab1bb; }
+  #note { font-size: 12px; border-top: 1px solid #2c323b; margin-top: 8px; padding-top: 8px; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1 id="title">Loading…</h1>
+  <p id="status"></p>
+  <div id="rooms"></div>
+  <label><input type="checkbox" id="showPath" checked> Show the phone's path</label>
+  <label>Point size <input type="range" id="size" min="1" max="12" value="5"></label>
+  <p id="note">Rough preview built on the phone (7 cm points). The photoreal model is not processed yet.
+     Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to move.</p>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+
+const jobId = location.pathname.split('/').filter(Boolean).pop();
+const api = `/v1/scan-jobs/${encodeURIComponent(jobId)}`;
+const $ = id => document.getElementById(id);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14171c);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.02, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const room = new THREE.Group();
+scene.add(room);
+let points = null, path = null;
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+const pointSize = () => Number($('size').value) / 100;
+$('size').addEventListener('input', () => { if (points) points.material.size = pointSize(); });
+$('showPath').addEventListener('change', e => { if (path) path.visible = e.target.checked; });
+
+async function loadPath(roomId) {
+  const res = await fetch(`${api}/files/${roomId}/poses.jsonl`);
+  if (!res.ok) return null;
+  const positions = [];
+  for (const line of (await res.text()).split('\n')) {
+    if (!line.trim()) continue;
+    try { const p = JSON.parse(line).p; if (p) positions.push(p[0], p[1], p[2]); } catch { /* skip bad line */ }
+  }
+  if (positions.length < 6) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x4da3ff }));
+}
+
+async function showRoom(r) {
+  for (const b of $('rooms').children) b.setAttribute('aria-pressed', String(b.dataset.room === r.room_id));
+  $('status').textContent = `${r.name}: loading…`;
+  room.clear();
+  points = path = null;
+  try {
+    const geometry = await new PLYLoader().loadAsync(`${api}/files/${r.room_id}/coverage.ply`);
+    points = new THREE.Points(geometry, new THREE.PointsMaterial({
+      size: pointSize(), vertexColors: geometry.hasAttribute('color'), sizeAttenuation: true }));
+    room.add(points);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox, centre = box.getCenter(new THREE.Vector3());
+    const span = box.getSize(new THREE.Vector3());
+    const radius = Math.max(span.x, span.y, span.z, 1);
+    const grid = new THREE.GridHelper(Math.ceil(radius * 2), Math.ceil(radius * 2), 0x3a424d, 0x262b33);
+    grid.position.set(centre.x, box.min.y, centre.z);   // 1 m squares on the floor
+    room.add(grid);
+    controls.target.copy(centre);
+    camera.position.copy(centre).add(new THREE.Vector3(radius * 0.9, radius * 0.7, radius * 0.9));
+    const count = geometry.getAttribute('position').count;
+    const score = r.quality_score == null ? '' : `, quality ${r.quality_score}/100`;
+    $('status').textContent =
+      `${r.name}: ${count.toLocaleString()} points, ${span.x.toFixed(1)} × ${span.z.toFixed(1)} m, ${span.y.toFixed(1)} m high${score}`;
+    path = await loadPath(r.room_id);
+    if (path) { path.visible = $('showPath').checked; room.add(path); }
+  } catch (err) {
+    $('status').textContent = `${r.name}: could not load the preview (${err.message || err})`;
+  }
+}
+
+(async () => {
+  const res = await fetch(api);
+  if (!res.ok) { $('title').textContent = 'Scan not found'; return; }
+  const job = await res.json();
+  $('title').textContent = job.title || 'Untitled scan';
+  document.title = `${job.title || 'Scan'} · HomeScan preview`;
+  const done = new Set(job.files.filter(f => f.status === 'complete').map(f => f.relative_path));
+  const rooms = job.rooms.filter(r => done.has(`${r.room_id}/coverage.ply`));
+  if (!rooms.length) { $('status').textContent = 'No room in this scan has a 3D preview yet.'; return; }
+  for (const r of rooms) {
+    const b = document.createElement('button');
+    b.textContent = r.name;
+    b.dataset.room = r.room_id;
+    b.addEventListener('click', () => showRoom(r));
+    $('rooms').appendChild(b);
+  }
+  if (rooms.length < 2) $('rooms').hidden = true;
+  showRoom(rooms[0]);
+})();
+</script>
+</body>
+</html>

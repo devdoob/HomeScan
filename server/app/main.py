@@ -10,6 +10,7 @@ Run from the `server/` folder:
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import re
@@ -24,10 +25,11 @@ from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse
 from starlette.routing import Route
 
 MAX_CHUNK_SIZE = 64 * 1024 * 1024
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 _SAFE_PART = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 SCHEMA = """
@@ -344,12 +346,42 @@ def create_app(data_dir: str | os.PathLike | None = None) -> Starlette:
         manifest.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         return JSONResponse({"job_id": job_id, "status": "submitted"})
 
+    def download_file(request: Request) -> FileResponse:
+        """Serves a fully uploaded file of a job (used by the web viewer)."""
+        rel = _clean_relative_path(request.path_params["path"])
+        with db() as conn:
+            upload = conn.execute(
+                "SELECT * FROM uploads WHERE job_id = ? AND relative_path = ? AND status = 'complete'",
+                (request.path_params["job_id"], rel)).fetchone()
+        if upload is None:
+            raise HTTPException(404, "No such file")
+        return FileResponse(file_path(upload))
+
+    def view_job(request: Request) -> FileResponse:
+        with db() as conn:
+            get_job(conn, request.path_params["job_id"])
+        return FileResponse(STATIC_DIR / "viewer.html", media_type="text/html")
+
+    def index(request: Request) -> HTMLResponse:
+        with db() as conn:
+            jobs = conn.execute("SELECT * FROM jobs ORDER BY created_at DESC").fetchall()
+        items = "".join(
+            f'<li><a href="/view/{j["id"]}">{html.escape(j["title"] or "Untitled scan")}</a>'
+            f' ({html.escape(j["status"])}, {html.escape(j["created_at"])})</li>' for j in jobs)
+        return HTMLResponse(
+            "<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            "<title>HomeScan server</title><body style='font:16px system-ui;margin:2rem'>"
+            f"<h1>HomeScan scans</h1><ul>{items or '<li>No scans uploaded yet.</li>'}</ul>")
+
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
     return Starlette(
         routes=[
+            Route("/", index),
             Route("/health", health),
+            Route("/view/{job_id}", view_job),
+            Route("/v1/scan-jobs/{job_id}/files/{path:path}", download_file, methods=["GET"]),
             Route("/v1/scan-jobs", register_job, methods=["POST"]),
             Route("/v1/scan-jobs", list_jobs, methods=["GET"]),
             Route("/v1/scan-jobs/{job_id}", job_detail, methods=["GET"]),

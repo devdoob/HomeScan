@@ -187,3 +187,18 @@ def test_unknown_ids_are_404(client):
     assert put(client, "nope", 0, b"x").status_code == 404
     assert client.post("/v1/uploads/nope/complete", json={}).status_code == 404
     assert client.post("/v1/scan-jobs/nope/submit", json={}).status_code == 404
+
+
+def test_viewer_and_file_download(client):
+    job_id = register(client)
+    up = init(client, job_id, "room-a/coverage.ply", 3)
+    assert client.get(f"/v1/scan-jobs/{job_id}/files/room-a/coverage.ply").status_code == 404  # not finished yet
+    put(client, up["upload_id"], 0, b"ply")
+    client.post(f"/v1/uploads/{up['upload_id']}/complete", json={})
+    assert client.get(f"/v1/scan-jobs/{job_id}/files/room-a/coverage.ply").content == b"ply"
+    assert client.get(f"/v1/scan-jobs/{job_id}/files/../homescan.db").status_code in (400, 404)
+    assert client.get(f"/v1/scan-jobs/{job_id}/files/job.json").status_code == 404
+    page = client.get(f"/view/{job_id}")
+    assert page.status_code == 200 and "HomeScan preview" in page.text
+    assert client.get("/view/nope").status_code == 404
+    assert "House 12" in client.get("/").text
