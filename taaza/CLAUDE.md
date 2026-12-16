@@ -13,3 +13,6 @@ Read `README.md` here first; it lists what is built, what is not, and what is un
 - Use logical CSS (`inset-inline-start`, `text-align: start`) so Urdu mirrors without extra code.
 - Every card image must come from `CardRenderer`; do not draw cards anywhere else.
 - Capacitor is pinned to version 8 because version 9 needs Node 24.
+- The brand name "Taaza" is always written in English, as the logo, on every card and poster,
+  whatever the card language. The logo shapes live in `mobile/src/app/core/logo.ts`; the app icon
+  PNGs under `mobile/android/app/src/main/res/mipmap-*` were rendered from the same shapes.

@@ -5,14 +5,20 @@ import { I18n, LANGS } from '../core/i18n';
 import { Store } from '../core/store';
 import { BUSINESS_TYPES, businessType } from '../core/seed';
 import { Lang } from '../core/models';
+import { LOGO, LogoComponent } from '../core/logo';
 
 @Component({
   selector: 'app-welcome',
-  imports: [RouterLink],
+  imports: [RouterLink, LogoComponent],
   template: `
     <div class="screen" style="padding-top: calc(40px + env(safe-area-inset-top)); gap: 24px">
       <div class="stack" style="gap: 14px">
-        <div class="mark" aria-hidden="true">T</div>
+        <div class="row" style="gap: 14px" dir="ltr">
+          <div class="mark" aria-hidden="true">
+            <svg width="40" height="40" viewBox="0 0 100 100"><path [attr.d]="logo.t" fill="#fff" /><path [attr.d]="logo.leaf" fill="#B7F0CF" /></svg>
+          </div>
+          <app-logo [height]="38" />
+        </div>
         <h1 style="font-size: 28px">{{ i.t('welcome.title') }}</h1>
         <div style="color: var(--ink-2)">{{ i.t('welcome.lead') }}</div>
       </div>
@@ -38,7 +44,7 @@ import { Lang } from '../core/models';
     </div>
   `,
   styles: `
-    .mark { width: 64px; height: 64px; border-radius: 18px; background: var(--accent); color: #fff; font: 700 32px Inter, sans-serif; display: flex; align-items: center; justify-content: center; }
+    .mark { width: 64px; height: 64px; flex: none; border-radius: 18px; background: var(--accent); display: flex; align-items: center; justify-content: center; }
     .num.soft { background: var(--accent-tint); color: var(--accent-ink); }
   `,
 })
@@ -46,6 +52,7 @@ export class WelcomeScreen {
   readonly i = inject(I18n);
   readonly store = inject(Store);
   readonly langs = LANGS;
+  readonly logo = LOGO;
 }
 
 @Component({

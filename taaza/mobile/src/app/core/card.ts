@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Lang } from './models';
 import { Photos } from './photos';
+import { drawWordmark, wordmarkWidth } from './logo';
 
 export interface CardItem {
   name: string;
@@ -15,7 +16,6 @@ export interface CardInput {
   items: CardItem[];
   color: string;
   lang: Lang;
-  footer: string;
 }
 
 const W = 1080;
@@ -36,7 +36,12 @@ export class CardRenderer {
   private async ready(lang: Lang, sample: string): Promise<void> {
     const fam = this.family(lang);
     try {
-      await Promise.all([document.fonts.load(`700 40px ${fam}`, sample), document.fonts.load(`500 40px ${fam}`, sample)]);
+      await Promise.all([
+        document.fonts.load(`700 40px ${fam}`, sample),
+        document.fonts.load(`500 40px ${fam}`, sample),
+        document.fonts.load('700 40px Inter', 'Made with Taaza'),
+        document.fonts.load('500 40px Inter', 'Made with Taaza'),
+      ]);
     } catch {
       /* draw with the fallback font */
     }
@@ -78,11 +83,7 @@ export class CardRenderer {
     ctx.fillStyle = '#5F5650';
     ctx.font = `500 28px ${fam}`;
     if (input.area) ctx.fillText(this.clip(ctx, input.area, 520), startX, footerY + footerH / 2);
-    ctx.textAlign = 'end';
-    ctx.fillStyle = INK;
-    ctx.font = `700 28px ${fam}`;
-    ctx.fillText(input.footer, endX, footerY + footerH / 2);
-    ctx.textAlign = 'start';
+    this.madeWith(ctx, rtl ? 'left' : 'right', rtl ? PAD : W - PAD, footerY + footerH / 2);
 
     // Body
     const top = bandH + 36;
@@ -90,6 +91,28 @@ export class CardRenderer {
     if (input.items.length <= 6) await this.grid(ctx, input, top, bodyH, fam, rtl);
     else this.list(ctx, input, top, bodyH, fam, rtl);
     return canvas;
+  }
+
+  /**
+   * "Made with" plus the Taaza logo. The brand stays in English on every card, whatever the card language.
+   * `x` is the left edge, right edge or centre of the group, as `anchor` says.
+   */
+  madeWith(ctx: CanvasRenderingContext2D, anchor: 'left' | 'right' | 'center', x: number, midY: number, logoH = 30): void {
+    const label = 'Made with';
+    ctx.save();
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `500 ${Math.round(logoH * 0.8)}px Inter, system-ui, sans-serif`;
+    const gap = logoH * 0.4;
+    const labelW = ctx.measureText(label).width;
+    const total = labelW + gap + wordmarkWidth(ctx, logoH);
+    const left = anchor === 'left' ? x : anchor === 'right' ? x - total : x - total / 2;
+    const baseline = midY + logoH * 0.36;
+    ctx.fillStyle = '#5F5650';
+    ctx.fillText(label, left, baseline);
+    ctx.restore();
+    drawWordmark(ctx, left + labelW + gap, baseline, logoH, INK);
   }
 
   /** 1080 x 1920 version for WhatsApp Status: the square card centred on the shop colour. */

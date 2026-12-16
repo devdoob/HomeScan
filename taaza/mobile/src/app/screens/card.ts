@@ -110,7 +110,6 @@ export class CardScreen {
       items: this.chosen().map((it) => ({ name: this.store.itemName(it, lang), photoSrc: this.photos.src(this.store.photoOf(it)) })),
       color: s.cardColor,
       lang,
-      footer: this.i.tIn(lang, 'card.made'),
     };
   });
 

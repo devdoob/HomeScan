@@ -94,7 +94,6 @@ const en: Dict = {
   'card.posted': 'Posted',
   'card.notyet': 'Not yet',
   'card.hint': 'Choose your channel in WhatsApp, then press send.',
-  'card.made': 'Made with Taaza',
 
   'setup.title': 'Channel and QR poster',
   'setup.s1t': 'Create your WhatsApp channel',
@@ -217,7 +216,6 @@ const ur: Dict = {
   'card.posted': 'پوسٹ ہو گئی',
   'card.notyet': 'ابھی نہیں',
   'card.hint': 'واٹس ایپ میں اپنا چینل چنیں، پھر بھیج دیں۔',
-  'card.made': 'تازہ ایپ سے بنایا گیا',
 
   'setup.title': 'چینل اور QR پوسٹر',
   'setup.s1t': 'اپنا واٹس ایپ چینل بنائیں',

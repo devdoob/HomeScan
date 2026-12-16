@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { I18n } from '../core/i18n';
 import { Store } from '../core/store';
 import { Sharer } from '../core/share';
+import { CardRenderer } from '../core/card';
 
 const CHANNEL_RE = /^https:\/\/(www\.)?whatsapp\.com\/channel\/[A-Za-z0-9_-]{8,}/;
 
@@ -65,6 +66,7 @@ export class SetupScreen {
   readonly i = inject(I18n);
   readonly store = inject(Store);
   private readonly sharer = inject(Sharer);
+  private readonly renderer = inject(CardRenderer);
 
   readonly link = signal(this.store.state().shop.channelLink);
   readonly valid = computed(() => CHANNEL_RE.test(this.link().trim()));
@@ -101,7 +103,7 @@ export class SetupScreen {
     const fam = lang === 'ur' ? 'Inter, "Noto Nastaliq Urdu", serif' : 'Inter, sans-serif';
     const scan = this.i.t('setup.scan');
     try {
-      await document.fonts.load(`700 60px ${fam}`, shopName + scan);
+      await Promise.all([document.fonts.load(`700 60px ${fam}`, shopName + scan), document.fonts.load('700 40px Inter', 'aaza'), document.fonts.load('500 40px Inter', 'Made with')]);
     } catch {
       /* fallback font */
     }
@@ -134,9 +136,7 @@ export class SetupScreen {
       size -= 2;
     } while (ctx.measureText(scan).width > W - 100 && size > 26);
     ctx.fillText(scan, W / 2, 1010);
-    ctx.fillStyle = '#5F5650';
-    ctx.font = `500 28px ${fam}`;
-    ctx.fillText(this.i.t('card.made'), W / 2, 1150);
+    this.renderer.madeWith(ctx, 'center', W / 2, 1150, 36);
     this.posterCanvas = c;
     this.poster.set(c.toDataURL('image/png'));
   }
