@@ -88,7 +88,7 @@ export class CardRenderer {
     // Body
     const top = bandH + 36;
     const bodyH = footerY - top - 24;
-    if (input.items.length <= 6) await this.grid(ctx, input, top, bodyH, fam, rtl);
+    if (input.items.length <= 9) await this.grid(ctx, input, top, bodyH, fam, rtl);
     else this.list(ctx, input, top, bodyH, fam, rtl);
     return canvas;
   }
@@ -131,9 +131,10 @@ export class CardRenderer {
   private async grid(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): Promise<void> {
     const n = input.items.length;
     if (!n) return;
+    // 1 item fills the card, 2 to 4 sit in two columns, 5 to 9 in three.
     const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
     const rows = Math.ceil(n / cols);
-    const labelH = rtl ? 92 : 66;
+    const labelH = rows >= 3 ? (rtl ? 78 : 56) : rtl ? 92 : 66;
     const cellW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
     const cellH = (bodyH - (rows - 1) * GAP) / rows;
     const photoH = cellH - labelH;
@@ -159,28 +160,34 @@ export class CardRenderer {
       }
       ctx.restore();
       ctx.fillStyle = INK;
-      this.fit(ctx, item.name, cellW, cols === 3 ? 34 : 40, 22, 700, fam);
+      this.fit(ctx, item.name, cellW, rows >= 3 ? 30 : cols === 3 ? 34 : 40, 20, 700, fam);
       ctx.fillText(item.name, rtl ? x + cellW : x, y + photoH + labelH / 2 + (rtl ? 0 : 4));
     }
   }
 
+  /** Ten or more items: names only, in two columns, sized to fill the card. */
   private list(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): void {
-    const perCol = Math.ceil(Math.min(input.items.length, 20) / 2);
-    const rowH = Math.min(bodyH / perCol, rtl ? 96 : 76);
+    const items = input.items.slice(0, 24);
+    const perCol = Math.ceil(items.length / 2);
+    const rowH = Math.min(bodyH / perCol, rtl ? 132 : 116);
+    const size = Math.round(Math.min(rtl ? 50 : 56, rowH * (rtl ? 0.4 : 0.5)));
+    const dot = Math.max(7, Math.round(size * 0.2));
+    const indent = dot * 2 + 20;
     const colW = (W - 2 * PAD - GAP) / 2;
-    ctx.fillStyle = INK;
-    input.items.slice(0, 20).forEach((item, i) => {
+    // Centre the block when the rows do not need the whole height.
+    const y0 = top + (bodyH - perCol * rowH) / 2;
+    items.forEach((item, i) => {
       const col = Math.floor(i / perCol);
       const visualCol = rtl ? 1 - col : col;
       const x = PAD + visualCol * (colW + GAP);
-      const y = top + (i % perCol) * rowH + rowH / 2;
-      this.fit(ctx, item.name, colW - 40, 38, 24, 700, fam);
+      const y = y0 + (i % perCol) * rowH + rowH / 2;
       ctx.fillStyle = input.color;
       ctx.beginPath();
-      ctx.arc(rtl ? x + colW - 10 : x + 10, y, 8, 0, Math.PI * 2);
+      ctx.arc(rtl ? x + colW - dot : x + dot, y, dot, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = INK;
-      ctx.fillText(item.name, rtl ? x + colW - 36 : x + 36, y);
+      this.fit(ctx, item.name, colW - indent, size, 24, 700, fam);
+      ctx.fillText(item.name, rtl ? x + colW - indent : x + indent, y);
     });
   }
 
