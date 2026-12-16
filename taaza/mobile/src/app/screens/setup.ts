@@ -98,7 +98,7 @@ export class SetupScreen {
   /** A5 portrait poster at 150 dpi: shop name, QR to the channel, one line of instruction. */
   private async drawPoster(url: string, shopName: string, color: string): Promise<void> {
     const lang = this.i.lang();
-    const fam = lang === 'ur' ? '"Noto Nastaliq Urdu", Inter, serif' : 'Inter, sans-serif';
+    const fam = lang === 'ur' ? 'Inter, "Noto Nastaliq Urdu", serif' : 'Inter, sans-serif';
     const scan = this.i.t('setup.scan');
     try {
       await document.fonts.load(`700 60px ${fam}`, shopName + scan);

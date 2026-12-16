@@ -47,7 +47,8 @@ export class Store {
   private migrate(raw: Partial<AppState>): AppState {
     if ((raw.schemaVersion ?? 0) > SCHEMA_VERSION) throw new Error('Stored data is from a newer app version');
     // Version 1 is the first shape; later versions add their steps here.
-    return { ...emptyState(), ...raw, schemaVersion: SCHEMA_VERSION } as AppState;
+    const base = emptyState();
+    return { ...base, ...raw, shop: { ...base.shop, ...(raw.shop ?? {}) }, schemaVersion: SCHEMA_VERSION } as AppState;
   }
 
   private async persist(): Promise<void> {

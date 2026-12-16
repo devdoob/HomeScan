@@ -36,11 +36,12 @@ body {
 }
 
 /* Urdu: Nastaliq is tall, so every line gets more room. */
-html[lang='ur'] body { font-family: 'Noto Nastaliq Urdu', Inter, serif; line-height: 2.1; }
+/* Inter is listed first so English letters and digits use it; it has no Urdu letters, so Urdu falls through to Nastaliq. */
+html[lang='ur'] body { font-family: Inter, 'Noto Nastaliq Urdu', serif; line-height: 2.1; }
 [lang='en'] { font-family: Inter, system-ui, sans-serif; }
-[lang='ur'] { font-family: 'Noto Nastaliq Urdu', Inter, serif; }
+[lang='ur'] { font-family: Inter, 'Noto Nastaliq Urdu', serif; }
 
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.25; }
 html[lang='ur'] h1 { line-height: 2; }
@@ -100,11 +101,12 @@ html[dir='rtl'] .flip { transform: scaleX(-1); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field input {
+.field input, .field select {
   height: 52px; padding: 0 14px; border-radius: 12px;
   border: 1.5px solid var(--line-strong); background: var(--surface); font-size: 16px; width: 100%;
 }
-.field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field select { appearance: auto; padding-inline: 10px; }
+.field input:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .panel { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .note { background: var(--accent-tint); border-radius: var(--radius); padding: 14px 16px; }

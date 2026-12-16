@@ -30,7 +30,7 @@ export class CardRenderer {
   private readonly photos = inject(Photos);
 
   private family(lang: Lang): string {
-    return lang === 'ur' ? '"Noto Nastaliq Urdu", Inter, serif' : 'Inter, system-ui, sans-serif';
+    return lang === 'ur' ? 'Inter, "Noto Nastaliq Urdu", serif' : 'Inter, system-ui, sans-serif';
   }
 
   private async ready(lang: Lang, sample: string): Promise<void> {

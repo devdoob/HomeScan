@@ -31,6 +31,9 @@ const en: Dict = {
   'shop.area': 'Area and city',
   'shop.phone': 'Shop WhatsApp number',
   'shop.hours': 'Opening hours (optional)',
+  'shop.opens': 'Opens at',
+  'shop.closes': 'Closes at',
+  'shop.notset': 'Not set',
 
   'items.step': 'Step 2 of 3',
   'items.title': 'What do you sell?',
@@ -120,7 +123,7 @@ const en: Dict = {
   'reminder.saved': 'Reminder saved',
   'reminder.denied': 'Notifications are turned off for Taaza in your phone settings.',
 
-  'caption.fresh': 'Fresh today at {shop}: {items}. {date}.',
+  'caption.fresh': 'Fresh today at {shop}',
 };
 
 const ur: Dict = {
@@ -151,6 +154,9 @@ const ur: Dict = {
   'shop.area': 'علاقہ اور شہر',
   'shop.phone': 'دکان کا واٹس ایپ نمبر',
   'shop.hours': 'دکان کے اوقات (اختیاری)',
+  'shop.opens': 'کھلنے کا وقت',
+  'shop.closes': 'بند ہونے کا وقت',
+  'shop.notset': 'مقرر نہیں',
 
   'items.step': 'مرحلہ 2 از 3',
   'items.title': 'آپ کیا بیچتے ہیں؟',
@@ -240,7 +246,7 @@ const ur: Dict = {
   'reminder.saved': 'یاد دہانی محفوظ ہو گئی',
   'reminder.denied': 'فون کی سیٹنگز میں تازہ کے نوٹیفکیشن بند ہیں۔',
 
-  'caption.fresh': 'آج {shop} پر تازہ: {items}۔ {date}۔',
+  'caption.fresh': 'آج {shop} پر تازہ',
 };
 
 const DICTS: Record<Lang, Dict> = { en, ur };
@@ -269,6 +275,16 @@ export class I18n {
     let s = DICTS[lang][key] ?? en[key] ?? key;
     if (params) for (const k of Object.keys(params)) s = s.replace(`{${k}}`, String(params[k]));
     return s;
+  }
+
+  /** "8 am" in English, "صبح 8 بجے" in Urdu, for an hour from 0 to 23. */
+  hourLabel(lang: Lang, hour: number): string {
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    if (lang === 'ur') {
+      const part = hour < 4 ? 'رات' : hour < 12 ? 'صبح' : hour < 16 ? 'دوپہر' : hour < 19 ? 'شام' : 'رات';
+      return `${part} ${h12} بجے`;
+    }
+    return `${h12} ${hour < 12 ? 'am' : 'pm'}`;
   }
 
   /** "Thursday 17 December" with Western digits in both languages. */

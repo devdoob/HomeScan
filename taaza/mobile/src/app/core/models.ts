@@ -8,7 +8,11 @@ export interface Shop {
   businessType: string;
   area: string;
   phone: string;
+  /** Display text built from openHour and closeHour, kept for cards and the server. */
   hours: string;
+  /** Opening and closing hour, 0 to 23, or null when not set. */
+  openHour: number | null;
+  closeHour: number | null;
   channelLink: string;
 }
 
@@ -70,7 +74,7 @@ export function emptyState(): AppState {
     appLang: 'en',
     cardLang: 'en',
     captionLang: 'en',
-    shop: { name: '', businessType: '', area: '', phone: '+92 ', hours: '', channelLink: '' },
+    shop: { name: '', businessType: '', area: '', phone: '+92 ', hours: '', openHour: null, closeHour: null, channelLink: '' },
     items: [],
     cardColor: CARD_COLORS[0],
     selectedToday: [],

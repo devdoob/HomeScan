@@ -109,8 +109,21 @@ export class BusinessTypeScreen {
         <input id="sarea" type="text" [(ngModel)]="area" /></div>
       <div class="field"><label class="label" for="sphone">{{ i.t('shop.phone') }}</label>
         <input id="sphone" type="tel" dir="ltr" [(ngModel)]="phone" /></div>
-      <div class="field"><label class="label" for="shours">{{ i.t('shop.hours') }}</label>
-        <input id="shours" type="text" [(ngModel)]="hours" /></div>
+      <div class="stack">
+        <div class="label">{{ i.t('shop.hours') }}</div>
+        <div class="grid2">
+          <div class="field"><label class="label" for="sopen">{{ i.t('shop.opens') }}</label>
+            <select id="sopen" [(ngModel)]="openHour">
+              <option [ngValue]="null">{{ i.t('shop.notset') }}</option>
+              @for (h of hoursList; track h) { <option [ngValue]="h">{{ i.hourLabel(i.lang(), h) }}</option> }
+            </select></div>
+          <div class="field"><label class="label" for="sclose">{{ i.t('shop.closes') }}</label>
+            <select id="sclose" [(ngModel)]="closeHour">
+              <option [ngValue]="null">{{ i.t('shop.notset') }}</option>
+              @for (h of hoursList; track h) { <option [ngValue]="h">{{ i.hourLabel(i.lang(), h) }}</option> }
+            </select></div>
+        </div>
+      </div>
       <div class="spacer"></div>
       <button class="btn" [disabled]="!name().trim()" (click)="next()">{{ i.t('common.continue') }}</button>
     </div>
@@ -124,14 +137,20 @@ export class ShopScreen {
   readonly name = signal(this.store.state().shop.name);
   readonly area = signal(this.store.state().shop.area);
   readonly phone = signal(this.store.state().shop.phone);
-  readonly hours = signal(this.store.state().shop.hours);
+  readonly openHour = signal<number | null>(this.store.state().shop.openHour);
+  readonly closeHour = signal<number | null>(this.store.state().shop.closeHour);
+  readonly hoursList = Array.from({ length: 24 }, (_, h) => h);
 
   next(): void {
     this.store.update((s) => {
       s.shop.name = this.name().trim();
       s.shop.area = this.area().trim();
       s.shop.phone = this.phone().trim();
-      s.shop.hours = this.hours().trim();
+      const open = this.openHour();
+      const close = this.closeHour();
+      s.shop.openHour = open;
+      s.shop.closeHour = close;
+      s.shop.hours = open !== null && close !== null ? `${this.i.hourLabel('en', open)} to ${this.i.hourLabel('en', close)}` : '';
     });
     this.store.log('onboarding_step', 'shop');
     void this.router.navigateByUrl(this.store.state().onboarded ? '/home' : '/items');

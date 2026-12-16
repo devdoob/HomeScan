@@ -45,7 +45,7 @@ import { CARD_COLORS, Lang, todayKey } from '../core/models';
 
       <div class="field">
         <label class="label" for="cap">{{ i.t('card.caption') }}</label>
-        <textarea id="cap" rows="3" [attr.dir]="store.state().captionLang === 'ur' ? 'rtl' : 'ltr'" [attr.lang]="store.state().captionLang" [(ngModel)]="caption"></textarea>
+        <textarea id="cap" rows="6" [attr.dir]="store.state().captionLang === 'ur' ? 'rtl' : 'ltr'" [attr.lang]="store.state().captionLang" [(ngModel)]="caption"></textarea>
       </div>
 
       <div class="spacer"></div>
@@ -130,12 +130,10 @@ export class CardScreen {
   private buildCaption(): string {
     const s = this.store.state();
     const lang = s.captionLang;
-    const sep = lang === 'ur' ? '، ' : ', ';
-    return this.i.tIn(lang, 'caption.fresh', {
-      shop: s.shop.name,
-      items: this.chosen().map((it) => this.store.itemName(it, lang)).join(sep),
-      date: this.i.dateText(lang),
-    });
+    // Heading, date, a blank line, then one item per line so the post is easy to scan.
+    const head = this.i.tIn(lang, 'caption.fresh', { shop: s.shop.name });
+    const lines = this.chosen().map((it) => '• ' + this.store.itemName(it, lang));
+    return [head, this.i.dateText(lang), '', ...lines].join('\n');
   }
 
   setColor(c: string): void {
