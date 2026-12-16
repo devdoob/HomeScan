@@ -123,6 +123,7 @@ const en: Dict = {
   'reminder.denied': 'Notifications are turned off for Taaza in your phone settings.',
 
   'caption.fresh': 'Fresh today at {shop}',
+  'caption.hours': 'Open {from} to {to}',
 };
 
 const ur: Dict = {
@@ -245,6 +246,7 @@ const ur: Dict = {
   'reminder.denied': 'فون کی سیٹنگز میں تازہ کے نوٹیفکیشن بند ہیں۔',
 
   'caption.fresh': 'آج {shop} پر تازہ',
+  'caption.hours': 'اوقات: {from} سے {to}',
 };
 
 const DICTS: Record<Lang, Dict> = { en, ur };

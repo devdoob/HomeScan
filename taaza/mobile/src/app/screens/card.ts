@@ -45,7 +45,7 @@ import { CARD_COLORS, Lang, todayKey } from '../core/models';
 
       <div class="field">
         <label class="label" for="cap">{{ i.t('card.caption') }}</label>
-        <textarea id="cap" rows="6" [attr.dir]="store.state().captionLang === 'ur' ? 'rtl' : 'ltr'" [attr.lang]="store.state().captionLang" [(ngModel)]="caption"></textarea>
+        <textarea id="cap" rows="7" [attr.dir]="store.state().captionLang === 'ur' ? 'rtl' : 'ltr'" [attr.lang]="store.state().captionLang" [(ngModel)]="caption"></textarea>
       </div>
 
       <div class="spacer"></div>
@@ -129,14 +129,22 @@ export class CardScreen {
   private buildCaption(): string {
     const s = this.store.state();
     const lang = s.captionLang;
-    // Heading, date, a blank line, then one item per line so the post is easy to scan.
-    const head = this.i.tIn(lang, 'caption.fresh', { shop: s.shop.name });
+    // Heading with the date on one line, a blank line, one item per line, then where and when.
+    // The long first line matters: WhatsApp sizes the caption block to its widest line, and a
+    // narrow block sits on the left of the bubble, which leaves right-aligned Urdu in the middle.
+    const head = this.i.tIn(lang, 'caption.fresh', { shop: s.shop.name }) + ' · ' + this.i.dateText(lang);
     const lines = this.chosen().map((it) => '• ' + this.store.itemName(it, lang));
+    const where: string[] = [];
+    if (s.shop.area) where.push(s.shop.area);
+    if (s.shop.openHour !== null && s.shop.closeHour !== null) {
+      where.push(this.i.tIn(lang, 'caption.hours', { from: this.i.hourLabel(lang, s.shop.openHour), to: this.i.hourLabel(lang, s.shop.closeHour) }));
+    }
+    const tail = where.length ? ['', where.join(' · ')] : [];
     // WhatsApp picks each line's direction from its first strong letter, so an English item name in an
     // Urdu caption would jump to the left. An invisible direction mark at the start of every line keeps
     // the whole caption on one side: right for Urdu, left for English.
     const mark = lang === 'ur' ? '\u200F' : '\u200E';
-    return [head, this.i.dateText(lang), '', ...lines].map((line) => (line ? mark + line : line)).join('\n');
+    return [head, '', ...lines, ...tail].map((line) => (line ? mark + line : line)).join('\n');
   }
 
   setColor(c: string): void {
