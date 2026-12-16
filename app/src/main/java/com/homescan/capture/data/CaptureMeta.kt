@@ -32,6 +32,8 @@ data class CaptureMeta(
     @SerialName("video_file") val videoFile: String,
     /** Present only for live ARCore captures. */
     @SerialName("poses_file") val posesFile: String? = null,
+    /** Rough on-device 3D point map of the captured surfaces (live captures only). */
+    @SerialName("coverage_file") val coverageFile: String? = null,
     @SerialName("duration_sec") val durationSec: Float,
     @SerialName("video_width") val videoWidth: Int? = null,
     @SerialName("video_height") val videoHeight: Int? = null,

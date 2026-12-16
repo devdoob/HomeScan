@@ -352,6 +352,13 @@ class CaptureController(
             return
         }
         val report = QualityScorer.scoreLive(analyzer.snapshot())
+        val coverageSaved = try {
+            painter.writePly(File(workDir, COVERAGE_FILE))
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Saving coverage map failed", e)
+            false
+        }
         CaptureMeta.write(
             workDir,
             CaptureMeta(
@@ -361,6 +368,7 @@ class CaptureController(
                 roomName = roomName,
                 videoFile = VIDEO_FILE,
                 posesFile = POSES_FILE,
+                coverageFile = if (coverageSaved) COVERAGE_FILE else null,
                 durationSec = report.durationSec,
                 videoWidth = intrinsics?.imageWidth,
                 videoHeight = intrinsics?.imageHeight,
@@ -406,6 +414,7 @@ class CaptureController(
         private const val TAG = "CaptureController"
         const val VIDEO_FILE = "capture.mp4"
         const val POSES_FILE = "poses.jsonl"
+        const val COVERAGE_FILE = "coverage.ply"
         /** Hard cap per room so one recording cannot fill the phone. */
         const val MAX_RECORDING_SEC = 300f
         /** Refuse to start recording below this much free space. */

@@ -198,6 +198,24 @@ class CoveragePainter {
         }
     }
 
+    /**
+     * Saves the painted cells as a binary PLY point cloud: a rough 3D model of the room built on
+     * the phone (ARCore world frame, metres). The backend can use it as a preview and to check
+     * which parts of the room were covered.
+     */
+    fun writePly(file: java.io.File) {
+        val n = paintedCells
+        val header = "ply\nformat binary_little_endian 1.0\n" +
+            "comment HomeScan coverage map, cell size ${CELL} m\n" +
+            "element vertex $n\nproperty float x\nproperty float y\nproperty float z\nend_header\n"
+        val body = ByteBuffer.allocate(n * 12).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until n * 3) body.putFloat(vertices.get(i))
+        file.outputStream().buffered().use { out ->
+            out.write(header.toByteArray(Charsets.US_ASCII))
+            out.write(body.array())
+        }
+    }
+
     fun draw(camera: Camera, viewportHeight: Int) {
         if (paintedCells == 0) return
         camera.getViewMatrix(view, 0)

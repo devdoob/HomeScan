@@ -9,6 +9,7 @@ Agents use this app to capture rental homes room by room and upload them for 3D 
 - **Live AR scan** (recommended): records the room with ARCore and writes, per room:
   - `capture.mp4`: ARCore Recording API dataset (camera video track plus ARCore sensor tracks)
   - `poses.jsonl`: one line per frame with the camera pose in metres
+  - `coverage.ply`: rough 3D point map of the surfaces painted green, built on the phone (binary PLY, metres)
   - `meta.json`: device, camera intrinsics, duration, quality score
 - **Import video**: the agent picks an existing house video from the gallery. The app copies it, samples
   30 frames to check sharpness and brightness, and writes `meta.json` with `"source": "imported_video"`.
