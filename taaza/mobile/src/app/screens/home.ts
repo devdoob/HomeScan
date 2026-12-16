@@ -4,14 +4,16 @@ import { RouterLink } from '@angular/router';
 import { I18n, LANGS } from '../core/i18n';
 import { Store } from '../core/store';
 import { Photos } from '../core/photos';
-import { Item } from '../core/models';
+import { Item, UNITS, Unit } from '../core/models';
+import { APP_VERSION, DEVELOPER } from '../core/about';
+import { LogoComponent } from '../core/logo';
 import { BackService } from '../core/back';
 
 const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0'];
 
 @Component({
   selector: 'app-home',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, LogoComponent],
   template: `
     <div class="screen">
       <div class="row between">
@@ -45,6 +47,9 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
                 <span>{{ store.selected().has(it.id) ? i.t('home.fresh') : i.t('home.tap') }}</span>
               </span>
             </button>
+            @if (store.state().showPrices) {
+              <button class="price" (click)="editPrice(it)">{{ store.priceLabel(it, i.lang()) || i.t('price.set') }}</button>
+            }
             <button class="cam" [attr.aria-label]="i.t('home.newPhoto')" (click)="askSource(it)">
               <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l1.5-2h5L14 7h3v9H3z" /><circle cx="10" cy="11" r="2.8" /></svg>
             </button>
@@ -91,6 +96,42 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
       </div>
     }
 
+    @if (priceFor(); as it) {
+      <div class="sheet-backdrop" (click)="priceFor.set(null)">
+        <div class="sheet" (click)="$event.stopPropagation()">
+          <div class="muted" style="font-weight: 600">{{ store.itemName(it, i.lang()) }}</div>
+          <div class="field">
+            <label class="label" for="pamount">{{ i.t('price.amount') }}</label>
+            <input id="pamount" type="number" inputmode="decimal" min="0" dir="ltr" [(ngModel)]="priceValue" />
+          </div>
+          <div class="label">{{ i.t('price.per') }}</div>
+          <div class="chips">
+            @for (u of units; track u) {
+              <button class="chip" [class.on]="priceUnit() === u" [attr.aria-pressed]="priceUnit() === u" (click)="priceUnit.set(u)">{{ i.t('unit.' + u) }}</button>
+            }
+          </div>
+          <button class="btn" [disabled]="!validPrice()" (click)="savePrice()">{{ i.t('common.save') }}</button>
+          <button class="btn ghost" (click)="clearPrice()">{{ i.t('price.none') }}</button>
+        </div>
+      </div>
+    }
+
+    @if (about()) {
+      <div class="sheet-backdrop" (click)="about.set(false)">
+        <div class="sheet" (click)="$event.stopPropagation()">
+          <app-logo [height]="34" />
+          <div class="muted">{{ i.t('about.version') }} <span dir="ltr">{{ version }}</span></div>
+          <div class="panel stack" style="gap: 4px">
+            <div class="label">{{ i.t('about.developer') }}</div>
+            <b lang="en">{{ dev.name }}</b>
+            <a class="contact" [href]="'mailto:' + dev.email" dir="ltr" lang="en">{{ dev.email }}</a>
+            <a class="contact" [href]="'tel:' + dev.phone" dir="ltr" lang="en">{{ dev.phoneDisplay }}</a>
+          </div>
+          <button class="btn" (click)="about.set(false)">{{ i.t('common.done') }}</button>
+        </div>
+      </div>
+    }
+
     @if (adding()) {
       <div class="sheet-backdrop" (click)="adding.set(false)">
         <div class="sheet" (click)="$event.stopPropagation()">
@@ -113,10 +154,16 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
               <button class="chip" [class.on]="i.lang() === l.id" [attr.lang]="l.id" (click)="store.setAppLang(l.id)">{{ l.label }}</button>
             }
           </div>
+          <div class="label">{{ i.t('menu.prices') }}</div>
+          <div class="grid2">
+            <button class="chip" [class.on]="store.state().showPrices" (click)="store.setShowPrices(true)">{{ i.t('common.yes') }}</button>
+            <button class="chip" [class.on]="!store.state().showPrices" (click)="store.setShowPrices(false)">{{ i.t('common.no') }}</button>
+          </div>
           <a class="btn ghost" routerLink="/setup">{{ i.t('home.setup') }}</a>
           <a class="btn ghost" routerLink="/reminder">{{ i.t('menu.reminder') }}</a>
           <a class="btn ghost" routerLink="/shop">{{ i.t('menu.shop') }}</a>
           <a class="btn ghost" routerLink="/guide">{{ i.t('guide.title') }}</a>
+          <button class="btn ghost" (click)="menu.set(false); about.set(true)">{{ i.t('menu.about') }}</button>
           <button class="btn" (click)="menu.set(false)">{{ i.t('common.done') }}</button>
         </div>
       </div>
@@ -132,6 +179,9 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
     .meta b { font-size: 15px; }
     .meta span { font-size: 13px; font-weight: 500; color: var(--muted); }
     .box.on .meta span { color: var(--accent-ink); }
+    .price { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-top: 1.5px solid var(--line); background: transparent; text-align: start; font-size: 14px; font-weight: 600; color: var(--accent-ink); }
+    .box.on .price { border-top-color: #e9c3a6; }
+    .contact { display: block; padding: 10px 0; color: var(--accent-ink); font-weight: 600; }
     .cam { position: absolute; top: 6px; inset-inline-end: 6px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #fff; display: flex; align-items: center; justify-content: center; }
     .box.add { min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-style: dashed; color: var(--accent-ink); font-weight: 600; font-size: 14px; }
     .sticky { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); }
@@ -159,18 +209,29 @@ export class HomeScreen implements OnDestroy {
   readonly adding = signal(false);
   readonly newName = signal('');
   readonly sourceFor = signal<Item | null>(null);
+  readonly units = UNITS;
+  readonly dev = DEVELOPER;
+  readonly version = APP_VERSION;
+  readonly about = signal(false);
+  readonly priceFor = signal<Item | null>(null);
+  readonly priceValue = signal<number | null>(null);
+  readonly priceUnit = signal<Unit>('piece');
+  readonly validPrice = computed(() => {
+    const v = Number(this.priceValue());
+    return Number.isFinite(v) && v > 0;
+  });
   readonly pending = signal<{ item: Item; dataUrl: string; source: 'camera' | 'gallery' } | null>(null);
 
   constructor() {
     // Android back closes whichever sheet is open before it does anything else.
     this.back.setOverlayCloser(() => {
-      for (const sheet of [this.pending, this.sourceFor] as { (): unknown; set(v: null): void }[]) {
+      for (const sheet of [this.pending, this.sourceFor, this.priceFor] as { (): unknown; set(v: null): void }[]) {
         if (sheet()) {
           sheet.set(null);
           return true;
         }
       }
-      for (const flag of [this.adding, this.menu]) {
+      for (const flag of [this.about, this.adding, this.menu]) {
         if (flag()) {
           flag.set(false);
           return true;
@@ -219,6 +280,25 @@ export class HomeScreen implements OnDestroy {
     if (!p) return;
     this.pending.set(null);
     this.store.setPhoto(p.item.id, await this.photos.save(p.dataUrl), keep);
+  }
+
+  editPrice(item: Item): void {
+    this.priceValue.set(item.price ?? null);
+    this.priceUnit.set(item.unit ?? 'piece');
+    this.priceFor.set(item);
+  }
+
+  savePrice(): void {
+    const item = this.priceFor();
+    if (!item || !this.validPrice()) return;
+    this.store.setPrice(item.id, Number(this.priceValue()), this.priceUnit());
+    this.priceFor.set(null);
+  }
+
+  clearPrice(): void {
+    const item = this.priceFor();
+    if (item) this.store.setPrice(item.id, null, this.priceUnit());
+    this.priceFor.set(null);
   }
 
   addItem(): void {

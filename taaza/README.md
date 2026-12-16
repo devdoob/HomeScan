@@ -42,6 +42,11 @@ What works today (checked in a desktop browser, in English and Urdu):
 - Share through the Android share sheet, then a "Posted / Not yet" question.
 - Channel link with validation, and a QR poster that points at the channel.
 - Daily reminder as a local notification.
+- Optional prices: asked once during onboarding; each item gets a price and a unit (piece, kg,
+  250 g, dozen, litre, plate, pack) from the home screen, shown on the card and in the caption.
+- Android back button: closes an open sheet, else goes home, and asks before closing the app.
+- Animated in-app splash with the version number; Menu has an About sheet with developer details
+  (`src/app/core/about.ts`).
 - All data in one JSON document on the phone (`schemaVersion` 1); usage events are queued locally.
 
 Not built yet: Google sign-in, sending events to a server, Drive backup, Hindi, the card designer

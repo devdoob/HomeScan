@@ -196,6 +196,14 @@ interface Choice {
           <button class="btn outline" style="width: auto" (click)="addCustom()">{{ i.t('common.add') }}</button>
         </div>
       </div>
+      <div class="panel stack">
+        <b>{{ i.t('price.ask') }}</b>
+        <span class="muted">{{ i.t('price.askHint') }}</span>
+        <div class="grid2">
+          <button class="chip" [class.on]="prices()" [attr.aria-pressed]="prices()" (click)="prices.set(true)">{{ i.t('common.yes') }}</button>
+          <button class="chip" [class.on]="!prices()" [attr.aria-pressed]="!prices()" (click)="prices.set(false)">{{ i.t('common.no') }}</button>
+        </div>
+      </div>
       <div class="note"><b>{{ i.t('items.photosTitle') }}</b><span>{{ i.t('items.photosBody') }}</span></div>
       <div class="spacer"></div>
       <button class="btn" [disabled]="count() === 0" (click)="next()">{{ i.t('items.continue', { n: count() }) }}</button>
@@ -208,6 +216,7 @@ export class ItemsScreen {
   private readonly store = inject(Store);
   private readonly router = inject(Router);
   readonly custom = signal('');
+  readonly prices = signal(this.store.state().showPrices);
   readonly choices = signal<Choice[]>(
     businessType(this.store.state().shop.businessType).items.map((n, idx) => ({
       key: 'seed' + idx,
@@ -231,6 +240,7 @@ export class ItemsScreen {
 
   next(): void {
     this.store.setOnboardingItems(this.choices().filter((c) => c.on).map((c) => ({ name: c.name, names: c.names })));
+    this.store.setShowPrices(this.prices());
     void this.router.navigateByUrl('/guide');
   }
 }

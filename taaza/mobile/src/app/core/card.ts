@@ -6,6 +6,8 @@ import { drawWordmark, wordmarkWidth } from './logo';
 export interface CardItem {
   name: string;
   photoSrc?: string;
+  /** Ready-made price text such as "Rs 120 / kg"; empty or missing means no price line. */
+  price?: string;
 }
 
 export interface CardInput {
@@ -88,7 +90,9 @@ export class CardRenderer {
     // Body
     const top = bandH + 36;
     const bodyH = footerY - top - 24;
-    if (input.items.length <= 9) await this.grid(ctx, input, top, bodyH, fam, rtl);
+    // With prices every item needs a second line, so the photo grid stops at 6 items.
+    const hasPrices = input.items.some((i) => !!i.price);
+    if (input.items.length <= (hasPrices ? 6 : 9)) await this.grid(ctx, input, top, bodyH, fam, rtl);
     else this.list(ctx, input, top, bodyH, fam, rtl);
     return canvas;
   }
@@ -134,7 +138,10 @@ export class CardRenderer {
     // 1 item fills the card, 2 to 4 sit in two columns, 5 to 9 in three.
     const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
     const rows = Math.ceil(n / cols);
-    const labelH = rows >= 3 ? (rtl ? 78 : 56) : rtl ? 92 : 66;
+    const hasPrices = input.items.some((i) => !!i.price);
+    const nameH = rows >= 3 ? (rtl ? 78 : 56) : rtl ? 92 : 66;
+    const priceH = hasPrices ? (rtl ? 62 : 44) : 0;
+    const labelH = nameH + priceH;
     const cellW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
     const cellH = (bodyH - (rows - 1) * GAP) / rows;
     const photoH = cellH - labelH;
@@ -161,32 +168,49 @@ export class CardRenderer {
       ctx.restore();
       ctx.fillStyle = INK;
       this.fit(ctx, item.name, cellW, rows >= 3 ? 30 : cols === 3 ? 34 : 40, 20, 700, fam);
-      ctx.fillText(item.name, rtl ? x + cellW : x, y + photoH + labelH / 2 + (rtl ? 0 : 4));
+      ctx.fillText(item.name, rtl ? x + cellW : x, y + photoH + nameH / 2 + (rtl ? 0 : 4));
+      if (item.price) {
+        ctx.fillStyle = input.color;
+        this.fit(ctx, item.price, cellW, 30, 20, 600, fam);
+        ctx.fillText(item.price, rtl ? x + cellW : x, y + photoH + nameH + priceH / 2 - 4);
+      }
     }
   }
 
   /** Ten or more items: names only, in two columns, sized to fill the card. */
   private list(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): void {
     const items = input.items.slice(0, 24);
-    const perCol = Math.ceil(items.length / 2);
+    // A price list reads best as one column with the price at the far side; long lists use two.
+    const hasPrices = items.some((i) => !!i.price);
+    const cols = hasPrices && items.length <= 10 ? 1 : 2;
+    const perCol = Math.ceil(items.length / cols);
     const rowH = Math.min(bodyH / perCol, rtl ? 132 : 116);
     const size = Math.round(Math.min(rtl ? 50 : 56, rowH * (rtl ? 0.4 : 0.5)));
     const dot = Math.max(7, Math.round(size * 0.2));
     const indent = dot * 2 + 20;
-    const colW = (W - 2 * PAD - GAP) / 2;
+    const colW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
     // Centre the block when the rows do not need the whole height.
     const y0 = top + (bodyH - perCol * rowH) / 2;
     items.forEach((item, i) => {
       const col = Math.floor(i / perCol);
-      const visualCol = rtl ? 1 - col : col;
+      const visualCol = rtl ? cols - 1 - col : col;
       const x = PAD + visualCol * (colW + GAP);
       const y = y0 + (i % perCol) * rowH + rowH / 2;
       ctx.fillStyle = input.color;
       ctx.beginPath();
       ctx.arc(rtl ? x + colW - dot : x + dot, y, dot, 0, Math.PI * 2);
       ctx.fill();
+      let priceW = 0;
+      if (item.price) {
+        ctx.fillStyle = input.color;
+        this.fit(ctx, item.price, colW * 0.5, Math.round(size * 0.8), 20, 600, fam);
+        priceW = ctx.measureText(item.price).width + 24;
+        ctx.textAlign = 'end';
+        ctx.fillText(item.price, rtl ? x : x + colW, y);
+        ctx.textAlign = 'start';
+      }
       ctx.fillStyle = INK;
-      this.fit(ctx, item.name, colW - indent, size, 24, 700, fam);
+      this.fit(ctx, item.name, colW - indent - priceW, size, 22, 700, fam);
       ctx.fillText(item.name, rtl ? x + colW - indent : x + indent, y);
     });
   }

@@ -3,6 +3,9 @@ export type Lang = 'en' | 'ur';
 /** Bump when the stored shape changes; add a migration in StoreService.migrate(). */
 export const SCHEMA_VERSION = 1;
 
+export type Unit = 'piece' | 'kg' | 'pao' | 'dozen' | 'litre' | 'plate' | 'pack';
+export const UNITS: Unit[] = ['piece', 'kg', 'pao', 'dozen', 'litre', 'plate', 'pack'];
+
 export interface Shop {
   name: string;
   businessType: string;
@@ -24,6 +27,9 @@ export interface Item {
   names?: Partial<Record<Lang, string>>;
   /** Saved photo reference (file URI on device, data URL in the browser). */
   photo?: string;
+  /** Price in rupees for one `unit`; empty means no price is shown for this item. */
+  price?: number | null;
+  unit?: Unit;
   timesPosted: number;
 }
 
@@ -56,6 +62,8 @@ export interface AppState {
   shop: Shop;
   items: Item[];
   cardColor: string;
+  /** Whether cards and captions show each item's price. Asked during onboarding. */
+  showPrices: boolean;
   selectedToday: string[];
   selectedDate: string;
   overrides: Record<string, PhotoOverride>;
@@ -77,6 +85,7 @@ export function emptyState(): AppState {
     shop: { name: '', businessType: '', area: '', phone: '+92 ', hours: '', openHour: null, closeHour: null, channelLink: '' },
     items: [],
     cardColor: CARD_COLORS[0],
+    showPrices: false,
     selectedToday: [],
     selectedDate: '',
     overrides: {},

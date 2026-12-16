@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Preferences } from '@capacitor/preferences';
-import { AppState, Item, Lang, SCHEMA_VERSION, emptyState, newId, todayKey } from './models';
+import { AppState, Item, Lang, SCHEMA_VERSION, Unit, emptyState, newId, todayKey } from './models';
 import { I18n } from './i18n';
 import { businessType } from './seed';
 
@@ -96,6 +96,27 @@ export class Store {
     if (!clean) return;
     this.update((s) => s.items.push({ id: newId(), name: clean, timesPosted: 0 }));
     this.log('item_added');
+  }
+
+  setShowPrices(show: boolean): void {
+    this.update((s) => (s.showPrices = show));
+    this.log('prices_setting', show ? 'on' : 'off');
+  }
+
+  setPrice(itemId: string, price: number | null, unit: Unit): void {
+    this.update((s) => {
+      const item = s.items.find((i) => i.id === itemId);
+      if (!item) return;
+      item.price = price;
+      item.unit = unit;
+    });
+    this.log('price_set');
+  }
+
+  /** Price text for an item in a language, or '' when prices are off or this item has none. */
+  priceLabel(item: Item, lang: Lang): string {
+    if (!this._state().showPrices || item.price == null || item.price <= 0) return '';
+    return this.i18n.priceText(lang, item.price, item.unit ?? 'piece');
   }
 
   finishOnboarding(): void {

@@ -109,7 +109,11 @@ export class CardScreen implements OnDestroy {
       area: s.shop.area,
       headline: this.store.headline(lang),
       dateText: this.i.dateText(lang),
-      items: this.chosen().map((it) => ({ name: this.store.itemName(it, lang), photoSrc: this.photos.src(this.store.photoOf(it)) })),
+      items: this.chosen().map((it) => ({
+        name: this.store.itemName(it, lang),
+        photoSrc: this.photos.src(this.store.photoOf(it)),
+        price: this.store.priceLabel(it, lang),
+      })),
       color: s.cardColor,
       lang,
     };
@@ -145,7 +149,10 @@ export class CardScreen implements OnDestroy {
     // The long first line matters: WhatsApp sizes the caption block to its widest line, and a
     // narrow block sits on the left of the bubble, which leaves right-aligned Urdu in the middle.
     const head = this.i.tIn(lang, 'caption.fresh', { shop: s.shop.name }) + ' · ' + this.i.dateText(lang);
-    const lines = this.chosen().map((it) => '• ' + this.store.itemName(it, lang));
+    const lines = this.chosen().map((it) => {
+      const price = this.store.priceLabel(it, lang);
+      return '• ' + this.store.itemName(it, lang) + (price ? ' — ' + price : '');
+    });
     const where: string[] = [];
     if (s.shop.area) where.push(s.shop.area);
     if (s.shop.openHour !== null && s.shop.closeHour !== null) {

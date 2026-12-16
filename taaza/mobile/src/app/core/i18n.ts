@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { Lang } from './models';
+import { Lang, Unit } from './models';
 
 type Dict = Record<string, string>;
 
@@ -11,7 +11,33 @@ const en: Dict = {
   'common.cancel': 'Cancel',
   'common.add': 'Add',
   'common.done': 'Done',
+  'common.yes': 'Yes',
+  'common.no': 'No',
 
+  'unit.piece': 'piece',
+  'unit.kg': 'kg',
+  'unit.pao': '250 g',
+  'unit.dozen': 'dozen',
+  'unit.litre': 'litre',
+  'unit.plate': 'plate',
+  'unit.pack': 'pack',
+
+  'price.ask': 'Show prices with your items?',
+  'price.askHint': 'You set each price yourself and can change it any day.',
+  'price.set': 'Set price',
+  'price.title': 'Price',
+  'price.amount': 'Price in rupees',
+  'price.per': 'Per',
+  'price.none': 'No price',
+  'menu.prices': 'Show prices on the card',
+  'menu.about': 'About',
+  'about.title': 'About Taaza',
+  'about.version': 'Version',
+  'about.developer': 'Developer',
+  'about.email': 'Email',
+  'about.phone': 'Phone',
+
+  'splash.tagline': 'Fresh updates for your customers, every day',
   'exit.title': 'Do you really want to close the app?',
   'exit.yes': 'Yes, close',
   'exit.no': 'No, stay',
@@ -138,7 +164,33 @@ const ur: Dict = {
   'common.cancel': 'منسوخ',
   'common.add': 'شامل کریں',
   'common.done': 'ہو گیا',
+  'common.yes': 'ہاں',
+  'common.no': 'نہیں',
 
+  'unit.piece': 'عدد',
+  'unit.kg': 'کلو',
+  'unit.pao': 'پاؤ',
+  'unit.dozen': 'درجن',
+  'unit.litre': 'لیٹر',
+  'unit.plate': 'پلیٹ',
+  'unit.pack': 'پیکٹ',
+
+  'price.ask': 'کیا اشیاء کے ساتھ قیمتیں بھی دکھانی ہیں؟',
+  'price.askHint': 'ہر قیمت آپ خود لکھیں گے اور کسی بھی دن بدل سکتے ہیں۔',
+  'price.set': 'قیمت لکھیں',
+  'price.title': 'قیمت',
+  'price.amount': 'قیمت روپوں میں',
+  'price.per': 'فی',
+  'price.none': 'قیمت نہیں',
+  'menu.prices': 'کارڈ پر قیمتیں دکھائیں',
+  'menu.about': 'ایپ کے بارے میں',
+  'about.title': 'تازہ کے بارے میں',
+  'about.version': 'ورژن',
+  'about.developer': 'ڈویلپر',
+  'about.email': 'ای میل',
+  'about.phone': 'فون',
+
+  'splash.tagline': 'آپ کے گاہکوں کے لیے روز کی تازہ خبر',
   'exit.title': 'کیا آپ واقعی ایپ بند کرنا چاہتے ہیں؟',
   'exit.yes': 'ہاں، بند کریں',
   'exit.no': 'نہیں، رہنے دیں',
@@ -283,6 +335,13 @@ export class I18n {
     let s = DICTS[lang][key] ?? en[key] ?? key;
     if (params) for (const k of Object.keys(params)) s = s.replace(`{${k}}`, String(params[k]));
     return s;
+  }
+
+  /** "Rs 120 / kg" in English, "120 روپے فی کلو" in Urdu. */
+  priceText(lang: Lang, price: number, unit: Unit): string {
+    const n = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(price);
+    const u = this.tIn(lang, 'unit.' + unit);
+    return lang === 'ur' ? `${n} روپے فی ${u}` : `Rs ${n} / ${u}`;
   }
 
   /** "8 am" in English, "صبح 8 بجے" in Urdu, for an hour from 0 to 23. */
