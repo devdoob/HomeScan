@@ -50,6 +50,10 @@ class CaptureAnalyzer {
     private val q = FloatArray(4)
     private val z = FloatArray(3)
 
+    /** True when the latest frame is good enough to count as captured (tracking, steady, sharp, lit). */
+    var frameIsGood: Boolean = false
+        private set
+
     val coveredSectors: List<Boolean> get() = sectors.toList()
 
     val elapsedSec: Float
@@ -117,6 +121,8 @@ class CaptureAnalyzer {
             }
         }
 
+        frameIsGood = tracking && !tooFast && lastMetrics?.isSharp != false && lastMetrics?.isDark != true
+
         if (!recording) return
 
         if (firstTimestampNs == 0L) firstTimestampNs = ts
@@ -165,9 +171,9 @@ class CaptureAnalyzer {
         if (!recording) return Guidance("Tracking OK. Tap record and walk the room slowly.", GuidanceLevel.OK)
         val covered = sectors.count { it }
         return if (covered < QualityThresholds.COVERAGE_SECTORS * 3 / 4) {
-            Guidance("Good. Keep turning to face every wall.", GuidanceLevel.OK)
+            Guidance("Good. Point at areas that are not green yet.", GuidanceLevel.OK)
         } else {
-            Guidance("Great coverage. Walk the middle of the room, then stop.", GuidanceLevel.OK)
+            Guidance("Great coverage. Fill any gaps that are not green, then stop.", GuidanceLevel.OK)
         }
     }
 

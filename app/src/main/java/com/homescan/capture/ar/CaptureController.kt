@@ -44,6 +44,8 @@ data class CaptureUiState(
     val guidance: Guidance = Guidance("Starting camera…", GuidanceLevel.WARNING),
     val elapsedSec: Float = 0f,
     val coveredSectors: List<Boolean> = emptyList(),
+    /** Rough area of surfaces painted green so far, in square metres. */
+    val paintedAreaM2: Float = 0f,
     val report: QualityReport? = null,
     val error: String? = null,
 )
@@ -78,6 +80,8 @@ class CaptureController(
     // GL-thread state.
     private val background = BackgroundRenderer()
     private val analyzer = CaptureAnalyzer()
+    private val painter = CoveragePainter()
+    @Volatile private var depthSupported = false
     private var textureNameSet = false
     private var viewportWidth = 0
     private var viewportHeight = 0
@@ -165,9 +169,13 @@ class CaptureController(
                 // Fixed focus keeps intrinsics stable across the recording (better for reconstruction).
                 focusMode = Config.FocusMode.FIXED
                 updateMode = Config.UpdateMode.BLOCKING
-                planeFindingMode = Config.PlaneFindingMode.DISABLED
                 lightEstimationMode = Config.LightEstimationMode.DISABLED
-                depthMode = Config.DepthMode.DISABLED
+                // The green coverage overlay needs surface positions: depth when the phone
+                // supports it, otherwise detected planes (walls, floor) and feature points.
+                depthSupported = s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+                depthMode = if (depthSupported) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
+                planeFindingMode = if (depthSupported) Config.PlaneFindingMode.DISABLED
+                else Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
             }
             s.configure(config)
             session = s
@@ -219,6 +227,7 @@ class CaptureController(
                     .setAutoStopOnPause(true)
                 s.startRecording(rc)
                 analyzer.reset()
+                painter.reset()
                 poseLogger = PoseLogger(posesFile)
                 intrinsics = null
                 recording = true
@@ -255,7 +264,7 @@ class CaptureController(
     fun discardResult() {
         discardWorkFiles()
         _state.update {
-            it.copy(phase = CapturePhase.READY, report = null, elapsedSec = 0f, coveredSectors = emptyList())
+            it.copy(phase = CapturePhase.READY, report = null, elapsedSec = 0f, coveredSectors = emptyList(), paintedAreaM2 = 0f)
         }
     }
 
@@ -264,6 +273,7 @@ class CaptureController(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         background.createOnGlThread()
+        painter.createOnGlThread()
         textureNameSet = false
     }
 
@@ -298,6 +308,9 @@ class CaptureController(
 
         analyzer.onFrame(frame, recording)
         if (recording) {
+            // Paint surfaces green only from good frames, so areas swept too fast stay unpainted.
+            if (analyzer.frameIsGood) painter.update(frame, depthSupported, viewportWidth, viewportHeight)
+            painter.draw(frame.camera, viewportHeight)
             poseLogger?.log(frame)
             if (intrinsics == null && frame.camera.trackingState == com.google.ar.core.TrackingState.TRACKING) {
                 intrinsics = frame.camera.textureIntrinsics.let { ci ->
@@ -321,6 +334,7 @@ class CaptureController(
                     guidance = analyzer.guidance(rec),
                     elapsedSec = if (rec) analyzer.elapsedSec else it.elapsedSec,
                     coveredSectors = if (rec) analyzer.coveredSectors else it.coveredSectors,
+                    paintedAreaM2 = if (rec) painter.paintedAreaM2 else it.paintedAreaM2,
                 )
             }
         }

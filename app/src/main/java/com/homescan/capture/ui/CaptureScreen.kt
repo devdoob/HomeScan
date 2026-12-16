@@ -199,6 +199,11 @@ private fun TopRow(roomName: String, state: CaptureUiState, onClose: () -> Unit)
             Text(roomName, color = Color.White, style = MaterialTheme.typography.titleLarge)
             if (state.phase == CapturePhase.RECORDING) {
                 Text("● REC ${formatTime(state.elapsedSec)}", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
+                Text(
+                    "Green = captured · about ${state.paintedAreaM2.roundToInt()} m²",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
         if (state.phase == CapturePhase.RECORDING) CoverageRing(state.coveredSectors)
@@ -254,7 +259,7 @@ private fun RecordControls(state: CaptureUiState, controller: CaptureController)
     val recording = state.phase == CapturePhase.RECORDING
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            if (recording) "Tap to stop when every wall has been covered" else "Hold the phone upright at chest height",
+            if (recording) "Sweep slowly until walls and floor turn green, then tap to stop" else "Hold the phone upright at chest height",
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,
         )

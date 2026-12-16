@@ -16,6 +16,10 @@ Agents use this app to capture rental homes room by room and upload them for 3D 
   from the images alone; that is slower and fails more often.
 - **Live guidance** while recording: tracking lost, too dark, moving or turning too fast, blurry image,
   blank wall, plus a 12-segment coverage ring (one per 30° heading).
+- **Green coverage paint**: while recording, surfaces that were captured properly are splashed green in
+  the camera view (10 cm cells, each seen in 3 good frames). Areas swept too fast, blurry or dark stay
+  unpainted, so the agent knows where to point next. Uses the ARCore Depth API when supported, otherwise
+  detected planes and feature points (`ar/CoveragePainter.kt`).
 - **Quality score** after every room (0–100, pass at 70) with plain-language issues; the agent can scan
   again or save anyway.
 - **Resumable upload**: WorkManager job, Wi-Fi only by default, 8 MB chunks, progress saved after every chunk.
