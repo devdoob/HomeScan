@@ -132,7 +132,11 @@ export class CardScreen {
     // Heading, date, a blank line, then one item per line so the post is easy to scan.
     const head = this.i.tIn(lang, 'caption.fresh', { shop: s.shop.name });
     const lines = this.chosen().map((it) => '• ' + this.store.itemName(it, lang));
-    return [head, this.i.dateText(lang), '', ...lines].join('\n');
+    // WhatsApp picks each line's direction from its first strong letter, so an English item name in an
+    // Urdu caption would jump to the left. An invisible direction mark at the start of every line keeps
+    // the whole caption on one side: right for Urdu, left for English.
+    const mark = lang === 'ur' ? '\u200F' : '\u200E';
+    return [head, this.i.dateText(lang), '', ...lines].map((line) => (line ? mark + line : line)).join('\n');
   }
 
   setColor(c: string): void {
