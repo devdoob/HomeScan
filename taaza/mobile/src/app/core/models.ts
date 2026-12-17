@@ -59,6 +59,9 @@ export interface AppState {
   appLang: Lang;
   cardLang: Lang;
   captionLang: Lang;
+  /** What a post contains: the image card, the caption text, or both. At least one is always on. */
+  postCard: boolean;
+  postCaption: boolean;
   shop: Shop;
   items: Item[];
   cardColor: string;
@@ -82,6 +85,8 @@ export function emptyState(): AppState {
     appLang: 'en',
     cardLang: 'en',
     captionLang: 'en',
+    postCard: true,
+    postCaption: true,
     shop: { name: '', businessType: '', area: '', phone: '+92 ', hours: '', openHour: null, closeHour: null, channelLink: '' },
     items: [],
     cardColor: CARD_COLORS[0],

@@ -32,6 +32,24 @@ export class Sharer {
     return true;
   }
 
+  /** Shares text alone, for owners who post without the image. */
+  async text(text: string): Promise<boolean> {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Share.share({ text, dialogTitle: 'WhatsApp' });
+        return true;
+      }
+      if (navigator.share) {
+        await navigator.share({ text });
+        return true;
+      }
+      await this.copy(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Saves the card where the owner can find it (Documents/Taaza on the phone). */
   async save(canvas: HTMLCanvasElement, fileName: string): Promise<boolean> {
     const dataUrl = canvas.toDataURL('image/png');
