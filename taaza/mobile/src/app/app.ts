@@ -1,10 +1,12 @@
-import { Component, NgZone, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
+import { Activation } from './core/activation';
 import { BackService, backAction } from './core/back';
 import { I18n } from './core/i18n';
 import { Store } from './core/store';
+import { Sync } from './core/sync';
 import { APP_VERSION } from './core/about';
 import { LOGO, LogoComponent } from './core/logo';
 
@@ -67,6 +69,15 @@ export class App implements OnInit, OnDestroy {
   private readonly zone = inject(NgZone);
   readonly askExit = signal(false);
   private listener: PluginListenerHandle | null = null;
+
+  constructor() {
+    // If the admin revokes this install while it is open, go back to the code screen.
+    const activation = inject(Activation);
+    inject(Sync);
+    effect(() => {
+      if (!activation.active()) void this.router.navigateByUrl('/activate');
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     setTimeout(() => this.leaving.set(true), 1700);

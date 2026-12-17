@@ -1,5 +1,5 @@
 /** Shown in Menu, then About. Keep APP_VERSION in step with android/app/build.gradle. */
-export const APP_VERSION = '0.1.13';
+export const APP_VERSION = '0.1.14';
 
 export const DEVELOPER = {
   name: 'Muhammad Usman Azam',

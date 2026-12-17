@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The admin panel signs in with Google. Only these accounts may manage codes.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['usman.azam173@gmail.com'];
+    }
+
+    // One document per activation code; the document id is the code itself.
+    match /codes/{code} {
+      // The app may look up one code it already knows. It can never list codes.
+      allow get: if request.auth != null;
+      allow list, create, delete: if isAdmin();
+
+      // The app may claim a code exactly once: new -> used, tied to its own sign-in id.
+      // Firestore runs this check on the server inside a transaction, so two phones
+      // sending the same code at the same moment cannot both succeed.
+      allow update: if isAdmin() || (
+        request.auth != null
+        && resource.data.status == 'new'
+        && resource.data.expiresAt > request.time
+        && request.resource.data.status == 'used'
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time
+        && request.resource.data.device is string
+        && request.resource.data.device.size() <= 200
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'usedBy', 'usedAt', 'device'])
+      );
+    }
+
+    // One summary document per activated install, written by the app, read by the admin panel.
+    // The app may only write its own document, and only while it holds a code it claimed.
+    match /shops/{uid} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if isAdmin() || (
+        request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.code is string
+        && request.resource.data.keys().size() <= 40
+        && get(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.usedBy == uid
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

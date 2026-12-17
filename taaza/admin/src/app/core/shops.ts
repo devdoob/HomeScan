@@ -1,6 +1,8 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { Session } from './firebase';
 
-/** One row per shop, mirroring `users/{uid}/shops/{shopId}` in the build plan. */
+/** One row per shop, from `shops/{uid}` in Firestore. */
 export interface ShopRow {
   id: string;
   name: string;
@@ -67,17 +69,62 @@ const SAMPLE: ShopRow[] = [
   { id: 's7', name: 'Sample Home Kitchen', owner: 'Sample owner 7', businessType: 'Home kitchen', city: 'Islamabad', whatsappNumber: '+923000000007', channelLink: 'https://whatsapp.com/channel/sample7', channelFollowers: 54, createdAt: ago(12), onboardingDone: true, itemCount: 8, photoCount: 5, postCount: 0, sharesOpened: 5, lastPostAt: null, lastShareAt: ago(1), currentStreak: 0 },
 ];
 
+const iso = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
 /**
- * Where the panel gets its rows. Today it returns sample data.
- * When the Firebase project exists, replace `load()` with a Firestore
- * collection-group query on `shops` and keep the rest of the panel unchanged.
+ * Where the panel gets its rows: the `shops` collection, one document per activated install,
+ * written by the mobile app (mobile/src/app/core/sync.ts). Sample rows until Firebase is connected.
  */
 @Injectable({ providedIn: 'root' })
 export class ShopsSource {
+  private readonly session = inject(Session);
   readonly rows = signal<ShopRow[]>([]);
-  readonly isSample = true;
+  readonly error = signal('');
+  readonly isSample = !this.session.configured;
 
-  async load(): Promise<void> {
-    this.rows.set(SAMPLE);
+  constructor() {
+    if (this.isSample) {
+      this.rows.set(SAMPLE);
+      return;
+    }
+    let stop: (() => void) | null = null;
+    effect(() => {
+      stop?.();
+      stop = null;
+      this.rows.set([]);
+      if (!this.session.isAdmin()) return;
+      stop = onSnapshot(
+        collection(this.session.db!, 'shops'),
+        (snap) => {
+          this.error.set('');
+          this.rows.set(
+            snap.docs.map((d) => {
+              const v = d.data();
+              const code = String(v['code'] ?? '');
+              return {
+                id: d.id,
+                name: v['name'] || '(no name yet)',
+                owner: code ? `Code ${code.slice(0, 4)}-${code.slice(4)}` : '',
+                businessType: v['businessType'] ?? '',
+                city: v['area'] ?? '',
+                whatsappNumber: v['phone'] ?? '',
+                channelLink: v['channelLink'] ?? '',
+                channelFollowers: typeof v['channelFollowers'] === 'number' ? v['channelFollowers'] : null,
+                createdAt: iso(v['activatedAt']) ?? new Date().toISOString(),
+                onboardingDone: !!v['onboardingDone'],
+                itemCount: v['itemCount'] ?? 0,
+                photoCount: v['photoCount'] ?? 0,
+                postCount: v['postCount'] ?? 0,
+                sharesOpened: v['sharesOpened'] ?? 0,
+                lastPostAt: iso(v['lastPostAt']),
+                lastShareAt: iso(v['lastShareAt']),
+                currentStreak: v['currentStreak'] ?? 0,
+              };
+            }),
+          );
+        },
+        (e) => this.error.set('Could not read shops: ' + e.code),
+      );
+    });
   }
 }

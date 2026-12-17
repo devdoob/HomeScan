@@ -13,6 +13,7 @@ const ONBOARDING_ORDER = ['/welcome', '/type', '/shop', '/items', '/guide'];
  */
 export function backAction(url: string, onboarded: boolean): BackAction {
   const path = '/' + (url.split('?')[0].replace(/^\/?#?\/?/, '').split('/')[0] || '');
+  if (path === '/activate') return { kind: 'askExit' };
   if (!onboarded) {
     const i = ONBOARDING_ORDER.indexOf(path);
     return i > 0 ? { kind: 'go', url: ONBOARDING_ORDER[i - 1] } : { kind: 'askExit' };

@@ -1,18 +1,44 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { CodesPage } from './codes';
+import { Session } from './core/firebase';
 import { STATUS_LABEL, ShopRow, ShopsSource, Status, daysSince, statusOf } from './core/shops';
 
 type SortKey = 'idle' | 'name' | 'posts' | 'joined' | 'followers';
 
 @Component({
   selector: 'app-root',
-  imports: [DatePipe],
+  imports: [DatePipe, CodesPage],
   template: `
     <header>
       <h1>Taaza admin</h1>
-      @if (source.isSample) { <span class="sample">Sample data. The server is not connected yet.</span> }
+      @if (!session.configured) { <span class="sample">Sample data. Firebase is not connected yet.</span> }
+      @if (session.email(); as email) {
+        <span class="who">{{ email }}</span>
+        <button class="plain small" (click)="session.signOut()">Sign out</button>
+      }
     </header>
 
+    @if (session.configured && !session.ready()) {
+      <p class="gate">Loading...</p>
+    } @else if (session.configured && !session.email()) {
+      <div class="gate">
+        <p>Sign in with the admin Google account to see shops and manage activation codes.</p>
+        <button class="plain" (click)="session.signIn()">Sign in with Google</button>
+        @if (session.error()) { <p class="bad" role="alert">{{ session.error() }}</p> }
+      </div>
+    } @else if (session.configured && !session.isAdmin()) {
+      <p class="gate bad" role="alert">This Google account is not an admin of Taaza. Sign out and use the admin account.</p>
+    } @else {
+    <nav class="tabs" aria-label="Sections">
+      <button [class.on]="tab() === 'shops'" [attr.aria-current]="tab() === 'shops' ? 'page' : null" (click)="tab.set('shops')">Shops</button>
+      <button [class.on]="tab() === 'codes'" [attr.aria-current]="tab() === 'codes' ? 'page' : null" (click)="tab.set('codes')">Activation codes</button>
+    </nav>
+
+    @if (tab() === 'codes') {
+      <app-codes />
+    } @else {
+    @if (source.error()) { <p class="bad" role="alert">{{ source.error() }}</p> }
     <section class="tiles" aria-label="Shops by status">
       <button class="tile" [class.on]="filter() === 'all'" (click)="filter.set('all')"><b>{{ rows().length }}</b><span>All shops</span></button>
       @for (s of statuses; track s) {
@@ -65,12 +91,21 @@ type SortKey = 'idle' | 'name' | 'posts' | 'joined' | 'followers';
         </tbody>
       </table>
     </div>
+    }
+    }
   `,
   styles: `
     :host { display: block; max-width: 1280px; margin: 0 auto; padding: 20px 16px 40px; }
     header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 16px; }
     h1 { margin: 0; font-size: 24px; }
     .sample { font-size: 13px; background: #fdebdd; color: #3b2a1e; padding: 4px 10px; border-radius: 8px; }
+    .who { margin-inline-start: auto; font-size: 13px; color: #5f5650; }
+    .small { height: 36px; }
+    .gate { padding: 28px; border: 1.5px solid #d9d4ce; border-radius: 12px; background: #fff; }
+    .bad { color: #8f1d1d; font-weight: 600; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1.5px solid #d9d4ce; }
+    .tabs button { border: 0; background: none; font: inherit; font-weight: 600; color: #5f5650; padding: 10px 14px; min-height: 44px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
+    .tabs button.on { color: #1f1a17; border-bottom-color: #b8400a; }
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
     .tile { text-align: start; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #d9d4ce; background: #fff; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font: inherit; color: inherit; min-height: 44px; }
     .tile.on { border: 2px solid #b8400a; background: #fdebdd; }
@@ -100,6 +135,8 @@ type SortKey = 'idle' | 'name' | 'posts' | 'joined' | 'followers';
 })
 export class App {
   readonly source = inject(ShopsSource);
+  readonly session = inject(Session);
+  readonly tab = signal<'shops' | 'codes'>('shops');
   readonly rows = this.source.rows;
   readonly statuses: Status[] = ['active', 'slipping', 'inactive', 'never', 'onboarding'];
   readonly label = STATUS_LABEL;
@@ -130,10 +167,6 @@ export class App {
     };
     return [...list].sort(by[this.sort()]);
   });
-
-  constructor() {
-    void this.source.load();
-  }
 
   status(r: ShopRow): Status {
     return statusOf(r);

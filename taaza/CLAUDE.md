@@ -16,3 +16,15 @@ Read `README.md` here first; it lists what is built, what is not, and what is un
 - The brand name "Taaza" is always written in English, as the logo, on every card and poster,
   whatever the card language. The logo shapes live in `mobile/src/app/core/logo.ts`; the app icon
   PNGs under `mobile/android/app/src/main/res/mipmap-*` were rendered from the same shapes.
+
+## Activation and Firebase (added 0.1.14)
+
+- The APK is handed out by hand, so the app opens only after a one-time activation code.
+  Setup steps, the flow and its limits are in `firebase/README.md`; rules in `firebase/firestore.rules`.
+- Mobile: `core/activation.ts` (claims a code in a Firestore transaction as an anonymous user),
+  `screens/activate.ts`, route guards in `app.routes.ts`, `core/sync.ts` (shop summary to `shops/{uid}`).
+- Admin: `core/firebase.ts` (Google sign-in, admin emails), `core/codes.ts` + `codes.ts` (create, send,
+  revoke codes), `core/shops.ts` (live `shops` collection). Runs on localhost with `npm start`.
+- The Firebase config is empty in both apps until Usman creates the project. While empty, the mobile
+  app skips activation and the admin panel shows sample data. Nothing has run against a real Firebase
+  project yet: the rules, the one-time claim, revoke and sync are untested.
