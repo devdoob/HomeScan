@@ -199,87 +199,52 @@ export class CardRenderer {
   }
 
   /**
-   * Ten or more items: a list. Without prices it is two columns of names. With prices it reads like
-   * a rate list: name at the start, a dotted leader, then the amount in bold and the unit lighter.
-   * Every row uses the same type size, so no single item looks smaller than the rest.
+   * Ten or more items: names in two columns. When prices are on, each price sits on its own
+   * smaller line under the name, so names keep the same large size whether or not they have a price.
    */
   private list(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): void {
     const items = input.items.slice(0, 24);
     const hasPrices = items.some((i) => !!i.price);
-    const cols = hasPrices && items.length <= 14 ? 1 : 2;
-    const perCol = Math.ceil(items.length / cols);
+    const perCol = Math.ceil(items.length / 2);
     const rowH = Math.min(bodyH / perCol, rtl ? 132 : 116);
-    let size = Math.round(Math.min(rtl ? 50 : 56, rowH * (rtl ? 0.4 : 0.5)));
-    if (hasPrices && cols === 2) size = Math.min(size, rtl ? 32 : 34);
-    const colW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
-
-    // One size for all rows: shrink until the longest name and the widest price fit side by side.
-    const measure = (s: number) => {
-      const dot = Math.max(7, Math.round(s * 0.2));
-      const indent = dot * 2 + 20;
-      const perSize = Math.round(s * 0.72);
-      let priceW = 0;
-      let nameW = 0;
-      for (const it of items) {
-        ctx.font = `700 ${s}px ${fam}`;
-        nameW = Math.max(nameW, ctx.measureText(it.name).width);
-        if (it.price) {
-          const a = ctx.measureText(it.price.amount).width;
-          ctx.font = `500 ${perSize}px ${fam}`;
-          priceW = Math.max(priceW, a + s * 0.3 + ctx.measureText(it.price.per).width);
-        }
-      }
-      return { dot, indent, perSize, priceW, fits: indent + nameW + (priceW ? priceW + 36 : 0) <= colW };
+    const colW = (W - 2 * PAD - GAP) / 2;
+    let size = Math.round(Math.min(rtl ? 50 : 56, rowH * (hasPrices ? (rtl ? 0.3 : 0.4) : rtl ? 0.4 : 0.5)));
+    const dotOf = (s: number) => Math.max(7, Math.round(s * 0.2));
+    // One size for every row: shrink until the longest name fits its column.
+    const widest = (s: number) => {
+      ctx.font = `700 ${s}px ${fam}`;
+      return Math.max(...items.map((it) => ctx.measureText(it.name).width));
     };
-    let m = measure(size);
-    while (!m.fits && size > 22) {
-      size -= 2;
-      m = measure(size);
-    }
-
+    while (size > 22 && dotOf(size) * 2 + 20 + widest(size) > colW) size -= 2;
+    const dot = dotOf(size);
+    const indent = dot * 2 + 20;
+    // Nastaliq is tall, so Urdu rows use a smaller price line set closer to its name.
+    const priceSize = Math.round(size * (rtl ? 0.6 : 0.66));
+    const perSize = Math.round(size * (rtl ? 0.5 : 0.54));
+    const nameDy = hasPrices ? -rowH * (rtl ? 0.24 : 0.17) : 0;
+    const priceDy = rowH * (rtl ? 0.18 : 0.22);
+    const dir = rtl ? -1 : 1;
     const y0 = top + (bodyH - perCol * rowH) / 2;
     items.forEach((item, i) => {
       const col = Math.floor(i / perCol);
-      const visualCol = rtl ? cols - 1 - col : col;
-      const x = PAD + visualCol * (colW + GAP);
+      const x = PAD + (rtl ? 1 - col : col) * (colW + GAP);
       const y = y0 + (i % perCol) * rowH + rowH / 2;
       const startX = rtl ? x + colW : x;
-      const endX = rtl ? x : x + colW;
-      const dir = rtl ? -1 : 1;
       ctx.fillStyle = input.color;
       ctx.beginPath();
-      ctx.arc(startX + dir * m.dot, y, m.dot, 0, Math.PI * 2);
+      ctx.arc(startX + dir * dot, y + nameDy, dot, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = INK;
       ctx.font = `700 ${size}px ${fam}`;
-      const name = this.clip(ctx, item.name, colW - m.indent - (m.priceW ? m.priceW + 36 : 0));
-      ctx.fillText(name, startX + dir * m.indent, y);
-      const nameEnd = startX + dir * (m.indent + ctx.measureText(name).width);
+      ctx.fillText(this.clip(ctx, item.name, colW - indent), startX + dir * indent, y + nameDy);
       if (!item.price) return;
-      // Unit at the far edge, amount just inside it.
-      ctx.textAlign = 'end';
-      ctx.fillStyle = '#5F5650';
-      ctx.font = `500 ${m.perSize}px ${fam}`;
-      const perW = ctx.measureText(item.price.per).width;
-      ctx.fillText(item.price.per, endX, y);
       ctx.fillStyle = input.color;
-      ctx.font = `700 ${size}px ${fam}`;
-      const amountEdge = endX - dir * (perW + size * 0.3);
-      ctx.fillText(item.price.amount, amountEdge, y);
-      const priceStart = amountEdge - dir * ctx.measureText(item.price.amount).width;
-      ctx.textAlign = 'start';
-      if (cols === 1 && Math.abs(priceStart - nameEnd) > 60) {
-        ctx.save();
-        ctx.strokeStyle = '#C9C2BA';
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.setLineDash([1, 12]);
-        ctx.beginPath();
-        ctx.moveTo(nameEnd + dir * 18, y + size * 0.28);
-        ctx.lineTo(priceStart - dir * 18, y + size * 0.28);
-        ctx.stroke();
-        ctx.restore();
-      }
+      ctx.font = `700 ${priceSize}px ${fam}`;
+      const amountW = ctx.measureText(item.price.amount).width;
+      ctx.fillText(item.price.amount, startX + dir * indent, y + priceDy);
+      ctx.fillStyle = '#5F5650';
+      ctx.font = `500 ${perSize}px ${fam}`;
+      ctx.fillText(item.price.per, startX + dir * (indent + amountW + priceSize * 0.35), y + priceDy);
     });
   }
 
