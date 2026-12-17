@@ -203,7 +203,17 @@ interface Choice {
           <button class="chip" [class.on]="!prices()" [attr.aria-pressed]="!prices()" (click)="prices.set(false)">{{ i.t('common.no') }}</button>
         </div>
       </div>
-      <div class="note"><b>{{ i.t('items.photosTitle') }}</b><span>{{ i.t('items.photosBody') }}</span></div>
+      <div class="panel stack">
+        <b>{{ i.t('photos.ask') }}</b>
+        <span class="muted">{{ i.t('photos.askHint') }}</span>
+        <div class="grid2">
+          <button class="chip" [class.on]="photos()" [attr.aria-pressed]="photos()" (click)="photos.set(true)">{{ i.t('common.yes') }}</button>
+          <button class="chip" [class.on]="!photos()" [attr.aria-pressed]="!photos()" (click)="photos.set(false)">{{ i.t('common.no') }}</button>
+        </div>
+      </div>
+      @if (photos()) {
+        <div class="note"><b>{{ i.t('items.photosTitle') }}</b><span>{{ i.t('items.photosBody') }}</span></div>
+      }
       <div class="spacer"></div>
       <button class="btn" [disabled]="count() === 0" (click)="next()">{{ i.t('items.continue', { n: count() }) }}</button>
     </div>
@@ -216,6 +226,7 @@ export class ItemsScreen {
   private readonly router = inject(Router);
   readonly custom = signal('');
   readonly prices = signal(this.store.state().showPrices);
+  readonly photos = signal(this.store.state().showPhotos);
   readonly choices = signal<Choice[]>(
     businessType(this.store.state().shop.businessType).items.map((n, idx) => ({
       key: 'seed' + idx,
@@ -240,6 +251,7 @@ export class ItemsScreen {
   next(): void {
     this.store.setOnboardingItems(this.choices().filter((c) => c.on).map((c) => ({ name: c.name, names: c.names })));
     this.store.setShowPrices(this.prices());
+    this.store.update((s) => (s.showPhotos = this.photos()));
     void this.router.navigateByUrl('/guide');
   }
 }

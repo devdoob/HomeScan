@@ -128,6 +128,7 @@ export class CardScreen implements OnDestroy {
       })),
       color: s.cardColor,
       lang,
+      photos: s.showPhotos,
     };
   });
 

@@ -67,6 +67,8 @@ export interface AppState {
   cardColor: string;
   /** Whether cards and captions show each item's price. Asked during onboarding. */
   showPrices: boolean;
+  /** Whether items have photos: a thumbnail grid on the home screen and a photo card, or plain lists. */
+  showPhotos: boolean;
   selectedToday: string[];
   selectedDate: string;
   overrides: Record<string, PhotoOverride>;
@@ -91,6 +93,7 @@ export function emptyState(): AppState {
     items: [],
     cardColor: CARD_COLORS[0],
     showPrices: false,
+    showPhotos: true,
     selectedToday: [],
     selectedDate: '',
     overrides: {},

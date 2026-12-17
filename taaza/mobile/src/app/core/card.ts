@@ -18,6 +18,8 @@ export interface CardInput {
   items: CardItem[];
   color: string;
   lang: Lang;
+  /** False when the shop chose not to use item photos: the card is always a list of names. */
+  photos: boolean;
 }
 
 const W = 1080;
@@ -90,7 +92,7 @@ export class CardRenderer {
     // Body
     const top = bandH + 36;
     const bodyH = footerY - top - 24;
-    if (input.items.length <= 9) await this.grid(ctx, input, top, bodyH, fam, rtl);
+    if (input.photos && input.items.length <= 9) await this.grid(ctx, input, top, bodyH, fam, rtl);
     else this.list(ctx, input, top, bodyH, fam, rtl);
     return canvas;
   }
@@ -205,10 +207,12 @@ export class CardRenderer {
   private list(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): void {
     const items = input.items.slice(0, 24);
     const hasPrices = items.some((i) => !!i.price);
-    const perCol = Math.ceil(items.length / 2);
-    const rowH = Math.min(bodyH / perCol, rtl ? 132 : 116);
-    const colW = (W - 2 * PAD - GAP) / 2;
-    let size = Math.round(Math.min(rtl ? 50 : 56, rowH * (hasPrices ? (rtl ? 0.3 : 0.4) : rtl ? 0.4 : 0.5)));
+    // A short list (shops that use no photos) reads better as one large column.
+    const cols = items.length <= 5 ? 1 : 2;
+    const perCol = Math.ceil(items.length / cols);
+    const rowH = Math.min(bodyH / perCol, cols === 1 ? 150 : rtl ? 132 : 116);
+    const colW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
+    let size = Math.round(Math.min(cols === 1 ? 66 : rtl ? 50 : 56, rowH * (hasPrices ? (rtl ? 0.3 : 0.4) : rtl ? 0.4 : 0.5)));
     const dotOf = (s: number) => Math.max(7, Math.round(s * 0.2));
     // One size for every row: shrink until the longest name fits its column.
     const widest = (s: number) => {
@@ -227,7 +231,7 @@ export class CardRenderer {
     const y0 = top + (bodyH - perCol * rowH) / 2;
     items.forEach((item, i) => {
       const col = Math.floor(i / perCol);
-      const x = PAD + (rtl ? 1 - col : col) * (colW + GAP);
+      const x = PAD + (rtl ? cols - 1 - col : col) * (colW + GAP);
       const y = y0 + (i % perCol) * rowH + rowH / 2;
       const startX = rtl ? x + colW : x;
       ctx.fillStyle = input.color;

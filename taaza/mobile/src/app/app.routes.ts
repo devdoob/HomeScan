@@ -5,6 +5,7 @@ import { BusinessTypeScreen, GuideScreen, ItemsScreen, ShopScreen, WelcomeScreen
 import { HomeScreen } from './screens/home';
 import { CardScreen } from './screens/card';
 import { ReminderScreen, SetupScreen } from './screens/setup';
+import { SettingsScreen } from './screens/settings';
 
 const onboarded: CanActivateFn = () => inject(Store).state().onboarded || inject(Router).parseUrl('/welcome');
 const start: CanActivateFn = () => inject(Router).parseUrl(inject(Store).state().onboarded ? '/home' : '/welcome');
@@ -20,5 +21,6 @@ export const routes: Routes = [
   { path: 'card', component: CardScreen, canActivate: [onboarded] },
   { path: 'setup', component: SetupScreen, canActivate: [onboarded] },
   { path: 'reminder', component: ReminderScreen, canActivate: [onboarded] },
+  { path: 'settings', component: SettingsScreen, canActivate: [onboarded] },
   { path: '**', redirectTo: '' },
 ];

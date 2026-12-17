@@ -41,6 +41,30 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
         </a>
       </div>
 
+      @if (!store.state().showPhotos) {
+        <div class="rows">
+          @for (it of store.items(); track it.id) {
+            <div class="line" [class.on]="store.selected().has(it.id)">
+              <button class="lpick" [attr.aria-pressed]="store.selected().has(it.id)" (click)="store.toggleToday(it.id)">
+                <span class="check" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5l3 3 6-7" /></svg>
+                </span>
+                <span class="meta">
+                  <b>{{ store.itemName(it, i.lang()) }}</b>
+                  <span>{{ store.selected().has(it.id) ? i.t('home.fresh') : i.t('home.tap') }}</span>
+                </span>
+              </button>
+              @if (store.state().showPrices) {
+                <button class="price" (click)="editPrice(it)"><span [class.empty]="!store.priceLabel(it, i.lang())">{{ store.priceLabel(it, i.lang()) || i.t('price.set') }}</span></button>
+              }
+            </div>
+          }
+          <button class="line addline" (click)="adding.set(true)">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            <span>{{ i.t('home.addItem') }}</span>
+          </button>
+        </div>
+      } @else {
       <div class="grid2">
         @for (it of store.items(); track it.id; let n = $index) {
           <div class="box" [class.on]="store.selected().has(it.id)">
@@ -69,8 +93,9 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
           <span>{{ i.t('home.addItem') }}</span>
         </button>
       </div>
+      }
 
-      <div class="muted center">{{ i.t('home.hint') }}</div>
+      <div class="muted center">{{ store.state().showPhotos ? i.t('home.hint') : i.t('home.hintList') }}</div>
       <div class="spacer" style="min-height: 8px"></div>
       <div class="cta">
         <a class="btn" [class.off]="count() === 0" [routerLink]="count() ? '/card' : null">{{ i.t('home.make', { n: count() }) }}</a>
@@ -177,14 +202,9 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
               <button class="chip" [class.on]="i.lang() === l.id" [attr.lang]="l.id" (click)="store.setAppLang(l.id)">{{ l.label }}</button>
             }
           </div>
-          <div class="label">{{ i.t('menu.prices') }}</div>
-          <div class="grid2">
-            <button class="chip" [class.on]="store.state().showPrices" (click)="store.setShowPrices(true)">{{ i.t('common.yes') }}</button>
-            <button class="chip" [class.on]="!store.state().showPrices" (click)="store.setShowPrices(false)">{{ i.t('common.no') }}</button>
-          </div>
           <a class="btn ghost" routerLink="/setup">{{ i.t('home.setup') }}</a>
           <a class="btn ghost" routerLink="/reminder">{{ i.t('menu.reminder') }}</a>
-          <a class="btn ghost" routerLink="/shop">{{ i.t('menu.shop') }}</a>
+          <a class="btn ghost" routerLink="/settings">{{ i.t('settings.title') }}</a>
           <a class="btn ghost" routerLink="/guide">{{ i.t('guide.title') }}</a>
           <button class="btn ghost" (click)="menu.set(false); about.set(true)">{{ i.t('menu.about') }}</button>
           <button class="btn" (click)="menu.set(false)">{{ i.t('common.done') }}</button>
@@ -209,6 +229,15 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
     .price { width: 100%; min-height: 44px; padding: 0 12px 10px; border: 0; background: transparent; text-align: start; display: flex; align-items: center; }
     .price span { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--sunk); border-radius: 10px; padding: 5px 10px; }
     .price span.empty { color: var(--muted); font-weight: 550; }
+    .rows { display: flex; flex-direction: column; gap: 8px; }
+    .line { position: relative; display: flex; align-items: center; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); outline: 2px solid transparent; outline-offset: -2px; }
+    .line.on { outline-color: var(--green); }
+    .lpick { flex: 1; min-width: 0; min-height: 60px; padding: 8px 14px; border: 0; background: transparent; text-align: start; display: flex; align-items: center; gap: 12px; }
+    .line .check { position: static; flex: none; background: #fff; }
+    .line.on .check { background: var(--green); border-color: var(--green); color: #fff; }
+    .line .meta { padding: 0; }
+    .line .price { width: auto; flex: none; padding: 0 12px; }
+    .addline { min-height: 56px; justify-content: center; gap: 8px; border: 1.5px dashed var(--line-strong); background: transparent; box-shadow: none; color: var(--muted); font-weight: 550; font-size: 14px; }
     .contact { display: block; padding: 10px 0; color: var(--accent-ink); font-weight: 600; text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
     .copy { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 0; background: var(--sunk); color: var(--ink); display: flex; align-items: center; justify-content: center; }
     .cam { position: absolute; top: 2px; inset-inline-end: 2px; width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
