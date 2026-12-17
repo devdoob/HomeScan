@@ -6,8 +6,8 @@ import { drawWordmark, wordmarkWidth } from './logo';
 export interface CardItem {
   name: string;
   photoSrc?: string;
-  /** Ready-made price text such as "Rs 120 / kg"; empty or missing means no price line. */
-  price?: string;
+  /** Price in two parts, for example { amount: 'Rs 120', per: '/ kg' }; missing means no price. */
+  price?: { amount: string; per: string };
 }
 
 export interface CardInput {
@@ -90,9 +90,7 @@ export class CardRenderer {
     // Body
     const top = bandH + 36;
     const bodyH = footerY - top - 24;
-    // With prices every item needs a second line, so the photo grid stops at 6 items.
-    const hasPrices = input.items.some((i) => !!i.price);
-    if (input.items.length <= (hasPrices ? 6 : 9)) await this.grid(ctx, input, top, bodyH, fam, rtl);
+    if (input.items.length <= 9) await this.grid(ctx, input, top, bodyH, fam, rtl);
     else this.list(ctx, input, top, bodyH, fam, rtl);
     return canvas;
   }
@@ -138,10 +136,7 @@ export class CardRenderer {
     // 1 item fills the card, 2 to 4 sit in two columns, 5 to 9 in three.
     const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
     const rows = Math.ceil(n / cols);
-    const hasPrices = input.items.some((i) => !!i.price);
-    const nameH = rows >= 3 ? (rtl ? 78 : 56) : rtl ? 92 : 66;
-    const priceH = hasPrices ? (rtl ? 62 : 44) : 0;
-    const labelH = nameH + priceH;
+    const labelH = rows >= 3 ? (rtl ? 78 : 56) : rtl ? 92 : 66;
     const cellW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
     const cellH = (bodyH - (rows - 1) * GAP) / rows;
     const photoH = cellH - labelH;
@@ -168,50 +163,123 @@ export class CardRenderer {
       ctx.restore();
       ctx.fillStyle = INK;
       this.fit(ctx, item.name, cellW, rows >= 3 ? 30 : cols === 3 ? 34 : 40, 20, 700, fam);
-      ctx.fillText(item.name, rtl ? x + cellW : x, y + photoH + nameH / 2 + (rtl ? 0 : 4));
-      if (item.price) {
-        ctx.fillStyle = input.color;
-        this.fit(ctx, item.price, cellW, 30, 20, 600, fam);
-        ctx.fillText(item.price, rtl ? x + cellW : x, y + photoH + nameH + priceH / 2 - 4);
-      }
+      ctx.fillText(item.name, rtl ? x + cellW : x, y + photoH + labelH / 2 + (rtl ? 0 : 4));
+      if (item.price) this.priceTag(ctx, item.price, x, y + photoH, cellW, rows >= 3 ? 40 : 52, input.color, fam, rtl);
     }
   }
 
-  /** Ten or more items: names only, in two columns, sized to fill the card. */
+  /** A price tag on the photo's bottom corner (start side): amount in bold, unit lighter, on the shop colour. */
+  private priceTag(ctx: CanvasRenderingContext2D, price: { amount: string; per: string }, x: number, photoBottom: number, cellW: number, h: number, color: string, fam: string, rtl: boolean): void {
+    const inset = 12;
+    const padX = Math.round(h * 0.36);
+    const big = Math.round(h * 0.52);
+    const small = Math.round(h * 0.42);
+    const gap = Math.round(h * 0.16);
+    ctx.save();
+    ctx.font = `700 ${big}px ${fam}`;
+    const wA = ctx.measureText(price.amount).width;
+    ctx.font = `500 ${small}px ${fam}`;
+    const wP = ctx.measureText(price.per).width;
+    const w = Math.min(cellW - 2 * inset, wA + gap + wP + 2 * padX);
+    const left = rtl ? x + cellW - inset - w : x + inset;
+    const top = photoBottom - inset - h;
+    this.roundRect(ctx, left, top, w, h, h / 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'start';
+    const mid = top + h / 2 + (rtl ? -2 : 2);
+    const start = rtl ? left + w - padX : left + padX;
+    ctx.font = `700 ${big}px ${fam}`;
+    ctx.fillText(price.amount, start, mid);
+    ctx.font = `500 ${small}px ${fam}`;
+    ctx.fillText(price.per, rtl ? start - wA - gap : start + wA + gap, mid);
+    ctx.restore();
+  }
+
+  /**
+   * Ten or more items: a list. Without prices it is two columns of names. With prices it reads like
+   * a rate list: name at the start, a dotted leader, then the amount in bold and the unit lighter.
+   * Every row uses the same type size, so no single item looks smaller than the rest.
+   */
   private list(ctx: CanvasRenderingContext2D, input: CardInput, top: number, bodyH: number, fam: string, rtl: boolean): void {
     const items = input.items.slice(0, 24);
-    // A price list reads best as one column with the price at the far side; long lists use two.
     const hasPrices = items.some((i) => !!i.price);
-    const cols = hasPrices && items.length <= 10 ? 1 : 2;
+    const cols = hasPrices && items.length <= 14 ? 1 : 2;
     const perCol = Math.ceil(items.length / cols);
     const rowH = Math.min(bodyH / perCol, rtl ? 132 : 116);
-    const size = Math.round(Math.min(rtl ? 50 : 56, rowH * (rtl ? 0.4 : 0.5)));
-    const dot = Math.max(7, Math.round(size * 0.2));
-    const indent = dot * 2 + 20;
+    let size = Math.round(Math.min(rtl ? 50 : 56, rowH * (rtl ? 0.4 : 0.5)));
+    if (hasPrices && cols === 2) size = Math.min(size, rtl ? 32 : 34);
     const colW = (W - 2 * PAD - (cols - 1) * GAP) / cols;
-    // Centre the block when the rows do not need the whole height.
+
+    // One size for all rows: shrink until the longest name and the widest price fit side by side.
+    const measure = (s: number) => {
+      const dot = Math.max(7, Math.round(s * 0.2));
+      const indent = dot * 2 + 20;
+      const perSize = Math.round(s * 0.72);
+      let priceW = 0;
+      let nameW = 0;
+      for (const it of items) {
+        ctx.font = `700 ${s}px ${fam}`;
+        nameW = Math.max(nameW, ctx.measureText(it.name).width);
+        if (it.price) {
+          const a = ctx.measureText(it.price.amount).width;
+          ctx.font = `500 ${perSize}px ${fam}`;
+          priceW = Math.max(priceW, a + s * 0.3 + ctx.measureText(it.price.per).width);
+        }
+      }
+      return { dot, indent, perSize, priceW, fits: indent + nameW + (priceW ? priceW + 36 : 0) <= colW };
+    };
+    let m = measure(size);
+    while (!m.fits && size > 22) {
+      size -= 2;
+      m = measure(size);
+    }
+
     const y0 = top + (bodyH - perCol * rowH) / 2;
     items.forEach((item, i) => {
       const col = Math.floor(i / perCol);
       const visualCol = rtl ? cols - 1 - col : col;
       const x = PAD + visualCol * (colW + GAP);
       const y = y0 + (i % perCol) * rowH + rowH / 2;
+      const startX = rtl ? x + colW : x;
+      const endX = rtl ? x : x + colW;
+      const dir = rtl ? -1 : 1;
       ctx.fillStyle = input.color;
       ctx.beginPath();
-      ctx.arc(rtl ? x + colW - dot : x + dot, y, dot, 0, Math.PI * 2);
+      ctx.arc(startX + dir * m.dot, y, m.dot, 0, Math.PI * 2);
       ctx.fill();
-      let priceW = 0;
-      if (item.price) {
-        ctx.fillStyle = input.color;
-        this.fit(ctx, item.price, colW * 0.5, Math.round(size * 0.8), 20, 600, fam);
-        priceW = ctx.measureText(item.price).width + 24;
-        ctx.textAlign = 'end';
-        ctx.fillText(item.price, rtl ? x : x + colW, y);
-        ctx.textAlign = 'start';
-      }
       ctx.fillStyle = INK;
-      this.fit(ctx, item.name, colW - indent - priceW, size, 22, 700, fam);
-      ctx.fillText(item.name, rtl ? x + colW - indent : x + indent, y);
+      ctx.font = `700 ${size}px ${fam}`;
+      const name = this.clip(ctx, item.name, colW - m.indent - (m.priceW ? m.priceW + 36 : 0));
+      ctx.fillText(name, startX + dir * m.indent, y);
+      const nameEnd = startX + dir * (m.indent + ctx.measureText(name).width);
+      if (!item.price) return;
+      // Unit at the far edge, amount just inside it.
+      ctx.textAlign = 'end';
+      ctx.fillStyle = '#5F5650';
+      ctx.font = `500 ${m.perSize}px ${fam}`;
+      const perW = ctx.measureText(item.price.per).width;
+      ctx.fillText(item.price.per, endX, y);
+      ctx.fillStyle = input.color;
+      ctx.font = `700 ${size}px ${fam}`;
+      const amountEdge = endX - dir * (perW + size * 0.3);
+      ctx.fillText(item.price.amount, amountEdge, y);
+      const priceStart = amountEdge - dir * ctx.measureText(item.price.amount).width;
+      ctx.textAlign = 'start';
+      if (cols === 1 && Math.abs(priceStart - nameEnd) > 60) {
+        ctx.save();
+        ctx.strokeStyle = '#C9C2BA';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([1, 12]);
+        ctx.beginPath();
+        ctx.moveTo(nameEnd + dir * 18, y + size * 0.28);
+        ctx.lineTo(priceStart - dir * 18, y + size * 0.28);
+        ctx.stroke();
+        ctx.restore();
+      }
     });
   }
 

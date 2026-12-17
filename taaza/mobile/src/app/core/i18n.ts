@@ -36,6 +36,9 @@ const en: Dict = {
   'about.developer': 'Developer',
   'about.email': 'Email',
   'about.phone': 'Phone',
+  'about.copyEmail': 'Copy email',
+  'about.copyPhone': 'Copy phone number',
+  'about.copied': 'Copied',
 
   'splash.tagline': 'Fresh updates for your customers, every day',
   'exit.title': 'Do you really want to close the app?',
@@ -189,6 +192,9 @@ const ur: Dict = {
   'about.developer': 'ڈویلپر',
   'about.email': 'ای میل',
   'about.phone': 'فون',
+  'about.copyEmail': 'ای میل کاپی کریں',
+  'about.copyPhone': 'فون نمبر کاپی کریں',
+  'about.copied': 'کاپی ہو گیا',
 
   'splash.tagline': 'آپ کے گاہکوں کے لیے روز کی تازہ خبر',
   'exit.title': 'کیا آپ واقعی ایپ بند کرنا چاہتے ہیں؟',
@@ -339,9 +345,15 @@ export class I18n {
 
   /** "Rs 120 / kg" in English, "120 روپے فی کلو" in Urdu. */
   priceText(lang: Lang, price: number, unit: Unit): string {
+    const p = this.priceParts(lang, price, unit);
+    return `${p.amount} ${p.per}`;
+  }
+
+  /** The price in two parts, so a card can set the amount in bold and the unit lighter. */
+  priceParts(lang: Lang, price: number, unit: Unit): { amount: string; per: string } {
     const n = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(price);
     const u = this.tIn(lang, 'unit.' + unit);
-    return lang === 'ur' ? `${n} روپے فی ${u}` : `Rs ${n} / ${u}`;
+    return lang === 'ur' ? { amount: `${n} روپے`, per: `فی ${u}` } : { amount: `Rs ${n}`, per: `/ ${u}` };
   }
 
   /** "8 am" in English, "صبح 8 بجے" in Urdu, for an hour from 0 to 23. */

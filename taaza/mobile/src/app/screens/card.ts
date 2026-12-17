@@ -69,14 +69,14 @@ import { BackService } from '../core/back';
     @if (toast()) { <div class="toast" role="status">{{ toast() }}</div> }
   `,
   styles: `
-    .frame { border: 1.5px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; aspect-ratio: 1; }
+    .frame { border-radius: 18px; overflow: hidden; background: #fff; aspect-ratio: 1; box-shadow: var(--shadow); }
     .frame img { display: block; width: 100%; height: 100%; }
     .side { width: 62px; flex: none; }
     .grow { flex: 1; }
-    .swatch { flex: 1; height: 44px; padding: 3px; border-radius: 12px; background: #fff; border: 2.5px solid var(--line); }
-    .swatch.on { border-color: var(--ink); }
-    .swatch i { display: block; height: 100%; border-radius: 7px; }
-    textarea { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--line-strong); background: #fff; font: inherit; resize: none; }
+    .swatch { flex: 1; height: 44px; padding: 4px; border-radius: 14px; background: transparent; border: 2px solid transparent; }
+    .swatch.on { border-color: var(--ink); background: #fff; }
+    .swatch i { display: block; height: 100%; border-radius: 9px; }
+    textarea { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: #fff; font: inherit; resize: none; }
   `,
 })
 export class CardScreen implements OnDestroy {
@@ -112,7 +112,7 @@ export class CardScreen implements OnDestroy {
       items: this.chosen().map((it) => ({
         name: this.store.itemName(it, lang),
         photoSrc: this.photos.src(this.store.photoOf(it)),
-        price: this.store.priceLabel(it, lang),
+        price: this.store.priceParts(it, lang) ?? undefined,
       })),
       color: s.cardColor,
       lang,

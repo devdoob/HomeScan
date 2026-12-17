@@ -57,7 +57,7 @@ const CHANNEL_RE = /^https:\/\/(www\.)?whatsapp\.com\/channel\/[A-Za-z0-9_-]{8,}
     </div>
   `,
   styles: `
-    .num.ok { background: var(--green); }
+    .num.ok { background: var(--green); color: #fff; }
     .dim { opacity: 0.55; }
     .poster { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; }
   `,

@@ -79,10 +79,9 @@ export class WelcomeScreen {
   `,
   styles: `
     .back { color: var(--accent); font-weight: 600; font-size: 14px; padding: 10px 0; }
-    .tile { min-height: 84px; padding: 8px 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; text-align: start; }
-    .tile.on { border-color: var(--accent); background: var(--accent-tint); }
+    .tile { min-height: 84px; padding: 8px 12px; border-radius: 16px; border: 0; background: var(--surface); box-shadow: var(--shadow); outline: 2px solid transparent; outline-offset: -2px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 550; text-align: start; }
+    .tile.on { outline-color: var(--accent); }
     .ico { width: 44px; height: 44px; flex: none; border-radius: 22px; background: var(--accent-tint); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }
-    .tile.on .ico { background: #fff; }
   `,
 })
 export class BusinessTypeScreen {

@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Taaza',
   webDir: 'dist/mobile/browser',
   // Same colour as the launch window and the app, so nothing flashes white while the app loads.
-  backgroundColor: '#FAFAF8',
+  backgroundColor: '#F5F3EF',
 };
 
 export default config;

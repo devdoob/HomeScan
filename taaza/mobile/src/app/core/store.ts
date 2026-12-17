@@ -119,6 +119,12 @@ export class Store {
     return this.i18n.priceText(lang, item.price, item.unit ?? 'piece');
   }
 
+  /** Price split into amount and unit for the card image, or null when there is nothing to show. */
+  priceParts(item: Item, lang: Lang): { amount: string; per: string } | null {
+    if (!this._state().showPrices || item.price == null || item.price <= 0) return null;
+    return this.i18n.priceParts(lang, item.price, item.unit ?? 'piece');
+  }
+
   finishOnboarding(): void {
     this.update((s) => (s.onboarded = true));
     this.log('onboarding_done');

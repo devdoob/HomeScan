@@ -30,9 +30,15 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
         <a class="note" routerLink="/setup" style="text-decoration: none"><b>{{ i.t('home.addChannel') }}</b></a>
       }
 
-      <div class="grid2">
-        <button class="btn outline" [disabled]="!store.lastPost()" (click)="store.sameAsYesterday()">{{ i.t('home.same') }}</button>
-        <a class="btn ghost" routerLink="/setup">{{ i.t('home.setup') }}</a>
+      <div class="row" style="gap: 8px">
+        <button class="pill" [disabled]="!store.lastPost()" (click)="store.sameAsYesterday()">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a6 6 0 1 1 2 4.5M4 15v-4h4" /></svg>
+          <span>{{ i.t('home.same') }}</span>
+        </button>
+        <a class="pill" routerLink="/setup">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h-2zM16 16h1v1h-1zM16 12h1M12 16h1" /></svg>
+          <span>{{ i.t('home.setup') }}</span>
+        </a>
       </div>
 
       <div class="grid2">
@@ -40,7 +46,10 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
           <div class="box" [class.on]="store.selected().has(it.id)">
             <button class="pick" [attr.aria-pressed]="store.selected().has(it.id)" (click)="store.toggleToday(it.id)">
               <span class="photo" [style.background-color]="tint(n)" [style.background-image]="bg(it)">
-                <span class="tag">{{ photoLabel(it) }}</span>
+                <span class="check" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5l3 3 6-7" /></svg>
+                </span>
+                @if (store.hasTodayPhoto(it)) { <span class="tag">{{ i.t('home.today') }}</span> }
               </span>
               <span class="meta">
                 <b>{{ store.itemName(it, i.lang()) }}</b>
@@ -48,10 +57,10 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
               </span>
             </button>
             @if (store.state().showPrices) {
-              <button class="price" (click)="editPrice(it)">{{ store.priceLabel(it, i.lang()) || i.t('price.set') }}</button>
+              <button class="price" (click)="editPrice(it)"><span [class.empty]="!store.priceLabel(it, i.lang())">{{ store.priceLabel(it, i.lang()) || i.t('price.set') }}</span></button>
             }
             <button class="cam" [attr.aria-label]="i.t('home.newPhoto')" (click)="askSource(it)">
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l1.5-2h5L14 7h3v9H3z" /><circle cx="10" cy="11" r="2.8" /></svg>
+              <span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l1.5-2h5L14 7h3v9H3z" /><circle cx="10" cy="11" r="2.8" /></svg></span>
             </button>
           </div>
         }
@@ -63,7 +72,9 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
 
       <div class="muted center">{{ i.t('home.hint') }}</div>
       <div class="spacer" style="min-height: 8px"></div>
-      <a class="btn sticky" [class.off]="count() === 0" [routerLink]="count() ? '/card' : null">{{ i.t('home.make', { n: count() }) }}</a>
+      <div class="cta">
+        <a class="btn" [class.off]="count() === 0" [routerLink]="count() ? '/card' : null">{{ i.t('home.make', { n: count() }) }}</a>
+      </div>
     </div>
 
     @if (sourceFor(); as it) {
@@ -121,12 +132,24 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
         <div class="sheet" (click)="$event.stopPropagation()">
           <app-logo [height]="34" />
           <div class="muted">{{ i.t('about.version') }} <span dir="ltr">{{ version }}</span></div>
-          <div class="panel stack" style="gap: 4px">
-            <div class="label">{{ i.t('about.developer') }}</div>
-            <b lang="en">{{ dev.name }}</b>
-            <a class="contact" [href]="'mailto:' + dev.email" dir="ltr" lang="en">{{ dev.email }}</a>
-            <a class="contact" [href]="'tel:' + dev.phone" dir="ltr" lang="en">{{ dev.phoneDisplay }}</a>
+          <!-- Developer details read left to right in every app language. -->
+          <div class="panel stack" style="gap: 4px" dir="ltr" lang="en">
+            <div class="label">Developer</div>
+            <b>{{ dev.name }}</b>
+            <div class="row between">
+              <a class="contact" [href]="'mailto:' + dev.email">{{ dev.email }}</a>
+              <button class="copy" [attr.aria-label]="i.t('about.copyEmail')" (click)="copy(dev.email)">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /></svg>
+              </button>
+            </div>
+            <div class="row between">
+              <a class="contact" [href]="'tel:' + dev.phone">{{ dev.phoneDisplay }}</a>
+              <button class="copy" [attr.aria-label]="i.t('about.copyPhone')" (click)="copy(dev.phone)">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /></svg>
+              </button>
+            </div>
           </div>
+          @if (copied()) { <div class="muted center" role="status" style="color: var(--green-ink); font-weight: 600">{{ i.t('about.copied') }}</div> }
           <button class="btn" (click)="about.set(false)">{{ i.t('common.done') }}</button>
         </div>
       </div>
@@ -170,22 +193,30 @@ const TINTS = ['#F3D9B8', '#EBD3A2', '#F1C9A0', '#E8CFAE', '#F5E3C8', '#EED6B0']
     }
   `,
   styles: `
-    .box { position: relative; border-radius: 14px; overflow: hidden; background: var(--surface); border: 2px solid var(--line); }
-    .box.on { background: var(--accent-tint); border-color: var(--accent); }
+    .pill { flex: 1; min-height: 46px; padding: 0 14px; border: 0; border-radius: 23px; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 14px; font-weight: 550; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+    .pill:disabled { color: #9b938b; box-shadow: none; background: var(--sunk); }
+    .box { position: relative; border-radius: 18px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); outline: 2px solid transparent; outline-offset: -2px; transition: outline-color 0.15s ease; }
+    .box.on { outline-color: var(--green); }
     .pick { width: 100%; padding: 0; border: 0; background: transparent; text-align: start; display: flex; flex-direction: column; }
-    .photo { height: 86px; display: flex; align-items: flex-end; padding: 8px; background-size: cover; background-position: center; }
-    .tag { font-size: 12px; font-weight: 600; color: #3b2a1e; background: #fff; border-radius: 6px; padding: 1px 6px; }
-    .meta { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 1px; }
-    .meta b { font-size: 15px; }
-    .meta span { font-size: 13px; font-weight: 500; color: var(--muted); }
-    .box.on .meta span { color: var(--accent-ink); }
-    .price { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-top: 1.5px solid var(--line); background: transparent; text-align: start; font-size: 14px; font-weight: 600; color: var(--accent-ink); }
-    .box.on .price { border-top-color: #e9c3a6; }
-    .contact { display: block; padding: 10px 0; color: var(--accent-ink); font-weight: 600; }
-    .cam { position: absolute; top: 6px; inset-inline-end: 6px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #fff; display: flex; align-items: center; justify-content: center; }
-    .box.add { min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-style: dashed; color: var(--accent-ink); font-weight: 600; font-size: 14px; }
-    .sticky { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); }
-    .btn.off { background: #cfc9c2; color: #5f5650; pointer-events: none; }
+    .photo { position: relative; height: 104px; display: flex; align-items: flex-end; padding: 8px; background-size: cover; background-position: center; }
+    .check { position: absolute; top: 10px; inset-inline-start: 10px; width: 26px; height: 26px; border-radius: 13px; background: rgba(255, 255, 255, 0.92); color: transparent; border: 1.5px solid rgba(38, 34, 30, 0.25); display: flex; align-items: center; justify-content: center; }
+    .box.on .check { background: var(--green); border-color: var(--green); color: #fff; }
+    .tag { font-size: 12px; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.92); border-radius: 8px; padding: 1px 8px; }
+    .meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 1px; }
+    .meta b { font-size: 15px; font-weight: 600; }
+    .meta span { font-size: 13px; color: var(--muted); }
+    .box.on .meta span { color: var(--green-ink); font-weight: 550; }
+    .price { width: 100%; min-height: 44px; padding: 0 12px 10px; border: 0; background: transparent; text-align: start; display: flex; align-items: center; }
+    .price span { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--sunk); border-radius: 10px; padding: 5px 10px; }
+    .price span.empty { color: var(--muted); font-weight: 550; }
+    .contact { display: block; padding: 10px 0; color: var(--accent-ink); font-weight: 600; text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
+    .copy { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 0; background: var(--sunk); color: var(--ink); display: flex; align-items: center; justify-content: center; }
+    .cam { position: absolute; top: 2px; inset-inline-end: 2px; width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+    .cam span { width: 34px; height: 34px; border-radius: 17px; background: rgba(255, 255, 255, 0.92); color: var(--ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(38, 34, 30, 0.15); }
+    .box.add { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px dashed var(--line-strong); background: transparent; box-shadow: none; color: var(--muted); font-weight: 550; font-size: 14px; }
+    /* The bar fades the list out behind the button instead of letting tiles show through it. */
+    .cta { position: sticky; bottom: 0; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom)); padding: 18px 20px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(245, 243, 239, 0), var(--bg) 34%); }
+    .btn.off { background: #dcd6ce; color: #6f665e; pointer-events: none; box-shadow: none; }
     .preview { position: relative; height: 260px; border-radius: 16px; background: #f1c9a0 center / cover; display: flex; align-items: flex-end; padding: 12px; }
     .old { position: absolute; top: 12px; inset-inline-end: 12px; background: #fff; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 600; }
     .old img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
@@ -213,6 +244,7 @@ export class HomeScreen implements OnDestroy {
   readonly dev = DEVELOPER;
   readonly version = APP_VERSION;
   readonly about = signal(false);
+  readonly copied = signal(false);
   readonly priceFor = signal<Item | null>(null);
   readonly priceValue = signal<number | null>(null);
   readonly priceUnit = signal<Unit>('piece');
@@ -280,6 +312,16 @@ export class HomeScreen implements OnDestroy {
     if (!p) return;
     this.pending.set(null);
     this.store.setPhoto(p.item.id, await this.photos.save(p.dataUrl), keep);
+  }
+
+  async copy(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 1800);
+    } catch {
+      /* clipboard not available */
+    }
   }
 
   editPrice(item: Item): void {
